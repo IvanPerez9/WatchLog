@@ -6,6 +6,7 @@ Web application to manage your movies, series and books library. Track watched/r
 
 ## 🌐 Live Demo
 
+
 [https://watchlog-vtlx.netlify.app/](https://watchlog-vtlx.netlify.app/) - Hosted on Netlify
 
 See all features in action: authentication, adding movies with poster search, rating system, filters, and more.
