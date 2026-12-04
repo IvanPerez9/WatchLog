@@ -54,7 +54,7 @@ const App = () => {
   };
 
   // Auth (Supabase Auth: email + contraseña, sin secretos en el JS)
-  const { user, loading: authLoading, login, signUp, logout } = useAuth();
+  const { user, loading: authLoading, login, logout } = useAuth();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showAddMovieModal, setShowAddMovieModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
@@ -266,15 +266,13 @@ const App = () => {
   };
 
   /**
-   * Manejar login/registro con Supabase Auth desde el modal
+   * Manejar login con Supabase Auth desde el modal
+   * (solo login: el registro se hace desde el dashboard de Supabase)
    * @param {string} email
    * @param {string} password
-   * @param {'sign-in'|'sign-up'} mode
    */
-  const handleLoginModal = async (email, password, mode) => {
-    const error = mode === 'sign-up'
-      ? await signUp(email, password)
-      : await login(email, password);
+  const handleLoginModal = async (email, password) => {
+    const error = await login(email, password);
     if (error) return; // useAuth ya muestra el error
 
     setShowLoginModal(false);

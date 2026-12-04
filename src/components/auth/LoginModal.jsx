@@ -5,17 +5,18 @@ import { BUTTON_STYLES } from '../../styles/buttonStyles.js';
 /**
  * LoginModal Component
  * Login con Supabase Auth (email + contraseña).
+ * Solo login: el registro de cuentas NO está disponible en el frontend
+ * (las cuentas se crean desde el dashboard de Supabase).
  *
  * Props:
  *   show      - mostrar u ocultar
  *   forced    - true cuando no hay sesión: sin botón de cerrar
- *   onSignIn  - async (email, password, mode) → mode: 'sign-in' | 'sign-up'
+ *   onSignIn  - async (email, password)
  *   onClose    - cerrar el modal (solo si no es forced)
  */
 const LoginModal = ({ show, forced = false, onSignIn, onClose }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [mode, setMode] = useState('sign-in');
   const [submitting, setSubmitting] = useState(false);
 
   if (!show) return null;
@@ -24,7 +25,7 @@ const LoginModal = ({ show, forced = false, onSignIn, onClose }) => {
     if (submitting) return;
     setSubmitting(true);
     try {
-      await onSignIn(email, password, mode);
+      await onSignIn(email, password);
     } finally {
       setSubmitting(false);
     }
@@ -34,9 +35,7 @@ const LoginModal = ({ show, forced = false, onSignIn, onClose }) => {
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-3">
       <div className="bg-slate-800 rounded-lg p-4 sm:p-6 md:p-8 w-full max-w-md">
         <div className="flex justify-between items-start sm:items-center mb-4 sm:mb-6 gap-4">
-          <h2 className="text-lg sm:text-xl font-semibold text-white">
-            {mode === 'sign-in' ? 'Sign in to WatchLog' : 'Create your account'}
-          </h2>
+          <h2 className="text-lg sm:text-xl font-semibold text-white">Sign in to WatchLog</h2>
           {!forced && (
             <button
               onClick={onClose}
@@ -60,7 +59,7 @@ const LoginModal = ({ show, forced = false, onSignIn, onClose }) => {
             type="password"
             placeholder="Password"
             value={password}
-            autoComplete={mode === 'sign-in' ? 'current-password' : 'new-password'}
+            autoComplete="current-password"
             onChange={(e) => setPassword(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleSubmit();
@@ -74,11 +73,7 @@ const LoginModal = ({ show, forced = false, onSignIn, onClose }) => {
               disabled={submitting}
               className={`${BUTTON_STYLES.primary_lg} text-center disabled:opacity-60`}
             >
-              {submitting
-                ? 'Wait...'
-                : mode === 'sign-in'
-                  ? 'Sign In'
-                  : 'Create Account'}
+              {submitting ? 'Wait...' : 'Sign In'}
             </button>
             {!forced && (
               <button
@@ -89,15 +84,6 @@ const LoginModal = ({ show, forced = false, onSignIn, onClose }) => {
               </button>
             )}
           </div>
-
-          <button
-            onClick={() => setMode(mode === 'sign-in' ? 'sign-up' : 'sign-in')}
-            className="w-full text-blue-400 hover:text-blue-300 text-xs sm:text-sm transition"
-          >
-            {mode === 'sign-in'
-              ? "Don't have an account? Create one"
-              : 'Already have an account? Sign in'}
-          </button>
         </div>
 
         <p className="text-slate-400 text-xs mt-3 sm:mt-4 text-center">

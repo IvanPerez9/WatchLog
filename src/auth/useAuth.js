@@ -4,10 +4,13 @@ import { supabase } from '../api/supabase-client.js';
 /**
  * useAuth - Autenticación con Supabase Auth (email + contraseña)
  *
+ * Solo login/logout: el registro NO se expone en el frontend
+ * (las cuentas se crean desde el dashboard de Supabase).
+ *
  * La sesión (JWT firmado por Supabase) vive en localStorage y la adjunta
  * automáticamente el cliente de Supabase. Ningún secreto va en el JavaScript.
  *
- * Contrato de login/signUp: devuelve null si todo va bien, o el error.
+ * Contrato de login: devuelve null si todo va bien, o el error.
  */
 export const useAuth = () => {
   const [user, setUser] = useState(null);
@@ -51,27 +54,6 @@ export const useAuth = () => {
     }
   };
 
-  const signUp = async (email, password) => {
-    try {
-      if (!email || !password) {
-        throw new Error('Email y contraseña son obligatorios');
-      }
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-      });
-      if (error) throw error;
-      // Si la confirmación de email está activada, no hay sesión aún
-      if (data.user && !data.session) {
-        alert('Revisa tu correo para confirmar la cuenta y vuelve a entrar.');
-      }
-      return null;
-    } catch (error) {
-      alert('Error: ' + error.message);
-      return error;
-    }
-  };
-
   const logout = async () => {
     try {
       const { error } = await supabase.auth.signOut();
@@ -81,5 +63,5 @@ export const useAuth = () => {
     }
   };
 
-  return { user, loading, login, signUp, logout };
+  return { user, loading, login, logout };
 };
