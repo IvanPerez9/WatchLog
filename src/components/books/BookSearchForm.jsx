@@ -76,7 +76,7 @@ const BookSearchForm = ({ onAddBook, statuses, user }) => {
         rating: null,
       };
 
-      const result = await booksApi.create(bookToAdd, user.token);
+      const result = await booksApi.create(bookToAdd);
 
       if (result && result.length > 0) {
         onAddBook(result[0]);

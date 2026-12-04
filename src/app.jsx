@@ -9,7 +9,6 @@ import { Film, Tv, BookOpen, X } from 'lucide-react';
 import { moviesApi, seriesApi, booksApi, statusesApi } from './api/supabase.js';
 import { googleBooksApi } from './api/googlebooks.js';
 import { tmdbApi } from './api/tmdb.js';
-import config from './config.js';
 import MovieCard from './components/movies/MovieCard.jsx';
 import { SeriesCard } from './components/series/SeriesCard.jsx';
 import BookCard from './components/books/BookCard.jsx';
@@ -54,9 +53,8 @@ const App = () => {
     window.history.replaceState({}, '', url);
   };
 
-  // Auth
-  const { user, login, logout } = useAuth();
-  const [token, setToken] = useState('');
+  // Auth (Supabase Auth: email + contraseña, sin secretos en el JS)
+  const { user, loading: authLoading, login, signUp, logout } = useAuth();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showAddMovieModal, setShowAddMovieModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
@@ -91,11 +89,13 @@ const App = () => {
   const [totalBooks, setTotalBooks] = useState(0);
 
   /**
-   * useEffect se ejecuta cuando el componente se monta o cuando cambian las dependencias
+   * Cargar datos cuando hay sesión (Supabase Auth)
+   * Sin sesión no se pide nada a la API (las políticas RLS lo rechazarían)
    */
   useEffect(() => {
+    if (!user) return;
     loadInitialData();
-  }, []);
+  }, [user?.id]);
 
   // Guardar viewMode en localStorage cuando cambia
   useEffect(() => {
@@ -124,6 +124,7 @@ const App = () => {
 
   // Recargar películas/series/libros cuando cambia la página, el filtro o el modo de vista
   useEffect(() => {
+    if (!user) return;
     if (statuses.length > 0) {
       if (viewMode === 'movies') {
         loadMovies();
@@ -136,7 +137,7 @@ const App = () => {
         loadAllBooks();
       }
     }
-  }, [currentPage, filterStatus, viewMode]);
+  }, [currentPage, filterStatus, viewMode, user?.id]);
 
   /**
    * Cargar series desde Supabase con paginación
@@ -265,30 +266,31 @@ const App = () => {
   };
 
   /**
-   * Manejar login con Access Token desde el modal
+   * Manejar login/registro con Supabase Auth desde el modal
+   * @param {string} email
+   * @param {string} password
+   * @param {'sign-in'|'sign-up'} mode
    */
-  const handleLoginModal = async () => {
-    // Validar que el token coincida con el token válido
-    if (token === config.auth.validToken) {
-      setShowLoginModal(false);
-      setToken('');
-      login(token);
-      // Ejecutar la acción pendiente si existe
-      if (pendingAction) {
-        setTimeout(() => {
-          pendingAction();
-          setPendingAction(null);
-        }, 50);
-      }
-      // Abrir modal de Add Movie si fue el trigger
-      if (shouldOpenAddMovieAfterLogin) {
-        setTimeout(() => {
-          setShowAddMovieModal(true);
-          setShouldOpenAddMovieAfterLogin(false);
-        }, 50);
-      }
-    } else {
-      alert('❌ Invalid Token');
+  const handleLoginModal = async (email, password, mode) => {
+    const error = mode === 'sign-up'
+      ? await signUp(email, password)
+      : await login(email, password);
+    if (error) return; // useAuth ya muestra el error
+
+    setShowLoginModal(false);
+    // Ejecutar la acción pendiente si existe
+    if (pendingAction) {
+      setTimeout(() => {
+        pendingAction();
+        setPendingAction(null);
+      }, 50);
+    }
+    // Abrir modal de Add Movie si fue el trigger
+    if (shouldOpenAddMovieAfterLogin) {
+      setTimeout(() => {
+        setShowAddMovieModal(true);
+        setShouldOpenAddMovieAfterLogin(false);
+      }, 50);
     }
   };
 
@@ -416,7 +418,7 @@ const App = () => {
           }
           
           if (Object.keys(updates).length > 0) {
-            await moviesApi.update(movie.id, updates, user.token);
+            await moviesApi.update(movie.id, updates);
             updated++;
             setTMDBFillStatus(`✅ ${updated}/${moviesWithMissingData.length} movies updated`);
           }
@@ -470,7 +472,7 @@ const App = () => {
           ) || results.find(r => r.isbn);
 
         if (match?.isbn) {
-          await booksApi.update(book.id, { isbn: match.isbn }, user.token);
+          await booksApi.update(book.id, { isbn: match.isbn });
           updated++;
           setIsbnFillStatus(`✅ ${updated}/${booksWithoutIsbn.length} ISBNs updated`);
         } else {
@@ -539,7 +541,7 @@ const App = () => {
         director: tmdbData?.director || null,
         genres: tmdbData?.genres ? JSON.stringify(tmdbData.genres) : null,
         status_id: pendingStatus?.id || 1,
-      }, user.token);
+      });
       
       // Reemplazar película temporal con la real (con ID real)
       setAllMovies((prev) =>
@@ -592,7 +594,7 @@ const App = () => {
       );
       
       // Hacer la petición en background (sin await)
-      moviesApi.update(movieId, { status_id: newStatusId }, user.token)
+      moviesApi.update(movieId, { status_id: newStatusId })
         .catch((error) => {
           console.error('Error updating movie:', error);
           // Revertir cambios si falla
@@ -637,7 +639,7 @@ const App = () => {
       );
       
       // Hacer la petición en background
-      moviesApi.update(movieId, { rating: newRating }, user.token)
+      moviesApi.update(movieId, { rating: newRating })
         .catch((error) => {
           console.error('Error updating rating:', error);
           // Revertir cambios si falla
@@ -680,7 +682,7 @@ const App = () => {
       );
       
       // Hacer la petición en background
-      seriesApi.update(seriesId, { rating: newRating }, user.token)
+      seriesApi.update(seriesId, { rating: newRating })
         .catch((error) => {
           console.error('Error updating series rating:', error);
           // Revertir cambios si falla
@@ -718,7 +720,7 @@ const App = () => {
       setMovies((prev) => prev.filter((m) => m.id !== movieId));
       
       // Hacer la petición en background (sin await)
-      moviesApi.delete(movieId, user.token)
+      moviesApi.delete(movieId)
         .catch((error) => {
           console.error('Error deleting movie:', error);
           // Revertir cambios si falla
@@ -796,7 +798,7 @@ const App = () => {
         total_seasons: tmdbData?.total_seasons || null,
         current_season: 1,
         status_id: pendingStatus?.id || 1,
-      }, user.token);
+      });
       
       // Reemplazar serie temporal con la real
       setAllSeries((prev) =>
@@ -847,7 +849,7 @@ const App = () => {
       );
       
       // Hacer la petición en background
-      seriesApi.update(seriesId, updates, user.token)
+      seriesApi.update(seriesId, updates)
         .catch((error) => {
           console.error('Error updating series:', error);
           setAllSeries(oldAllSeries);
@@ -871,7 +873,7 @@ const App = () => {
       setAllSeries((prev) => prev.filter((s) => s.id !== seriesId));
       setSeries((prev) => prev.filter((s) => s.id !== seriesId));
       
-      seriesApi.delete(seriesId, user.token)
+      seriesApi.delete(seriesId)
         .catch((error) => {
           console.error('Error deleting series:', error);
           setAllSeries(oldAllSeries);
@@ -904,7 +906,7 @@ const App = () => {
         )
       );
       
-      seriesApi.update(seriesId, { status_id: newStatusId }, user.token)
+      seriesApi.update(seriesId, { status_id: newStatusId })
         .catch((error) => {
           console.error('Error updating series status:', error);
           setAllSeries(oldAllSeries);
@@ -988,7 +990,7 @@ const App = () => {
         genres: bookData.genres || null,
         total_pages: bookData.total_pages || null,
         status_id: pendingStatus?.id || bookStatuses[0]?.id || 1,
-      }, user.token);
+      });
 
       setAllBooks((prev) =>
         prev.map((b) => (b.id === tempId ? createdBook[0] || createdBook : b))
@@ -1022,7 +1024,7 @@ const App = () => {
       setBooks((prev) =>
         prev.map((b) => b.id === bookId ? { ...b, status_id: newStatusId } : b)
       );
-      booksApi.update(bookId, { status_id: newStatusId }, user.token)
+      booksApi.update(bookId, { status_id: newStatusId })
         .catch((error) => {
           console.error('Error updating book status:', error);
           setAllBooks(oldAllBooks);
@@ -1051,7 +1053,7 @@ const App = () => {
       setBooks((prev) =>
         prev.map((b) => b.id === bookId ? { ...b, rating: newRating } : b)
       );
-      booksApi.update(bookId, { rating: newRating }, user.token)
+      booksApi.update(bookId, { rating: newRating })
         .catch((error) => {
           console.error('Error updating book rating:', error);
           setAllBooks(oldAllBooks);
@@ -1077,7 +1079,7 @@ const App = () => {
     try {
       setAllBooks((prev) => prev.filter((b) => b.id !== bookId));
       setBooks((prev) => prev.filter((b) => b.id !== bookId));
-      booksApi.delete(bookId, user.token)
+      booksApi.delete(bookId)
         .catch((error) => {
           console.error('Error deleting book:', error);
           setAllBooks(oldAllBooks);
@@ -1486,15 +1488,13 @@ const App = () => {
         )}
       </div>
 
-      {/* Modal de Login */}
+      {/* Modal de Login (Supabase Auth) */}
       <LoginModal
-        show={showLoginModal}
-        token={token}
-        onTokenChange={setToken}
+        show={!user && !authLoading ? true : showLoginModal}
+        forced={!user}
         onSignIn={handleLoginModal}
         onClose={() => {
           setShowLoginModal(false);
-          setToken('');
           setPendingAction(null);
         }}
       />

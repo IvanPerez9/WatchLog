@@ -3,28 +3,28 @@
 -- ============================================
 -- Run this SQL in your Supabase project's SQL Editor
 -- Go to: https://supabase.com/dashboard → [Project] → SQL Editor
+--
+-- AUTENTICACIÓN: Supabase Auth (email + contraseña). NO hay tabla de
+-- tokens ni secretos en el JavaScript de la web. Antes de usar la app:
+--   Dashboard → Authentication → Providers → Email:
+--     - Enable Email provider
+--     - OFF "Confirm email"
+--     - ON "Allow new users to sign up" (apágalo tras crear tu cuenta)
 
 -- ============================================
 -- 1. CREATE TABLES
 -- ============================================
 
 -- Statuses table
-CREATE TABLE IF NOT EXISTS statuses (
+CREATE TABLE IF NOT EXISTS status (
   id SERIAL PRIMARY KEY,
   description VARCHAR(50) NOT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  CONSTRAINT uk_statuses_description UNIQUE (description)
+  CONSTRAINT uk_status_description UNIQUE (description)
 );
 
--- Valid tokens table (for authentication)
-CREATE TABLE IF NOT EXISTS valid_tokens (
-  id SERIAL PRIMARY KEY,
-  token VARCHAR(255) NOT NULL UNIQUE,
-  description VARCHAR(255),
-  active BOOLEAN DEFAULT TRUE,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  last_used TIMESTAMP
-);
+-- NOTA: la autenticación es Supabase Auth (auth.uid()); no existe
+-- ninguna tabla de tokens en este esquema.
 
 -- Movies table
 CREATE TABLE IF NOT EXISTS movies (
@@ -34,7 +34,7 @@ CREATE TABLE IF NOT EXISTS movies (
   poster_path VARCHAR(500),
   director VARCHAR(255),
   genres TEXT,
-  status_id INTEGER NOT NULL REFERENCES statuses(id),
+  status_id INTEGER NOT NULL REFERENCES status(id),
   rating DECIMAL(2,1) DEFAULT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -50,7 +50,7 @@ CREATE TABLE IF NOT EXISTS series (
   genres TEXT,
   total_seasons INTEGER,
   current_season INTEGER DEFAULT 1,
-  status_id INTEGER NOT NULL REFERENCES statuses(id),
+  status_id INTEGER NOT NULL REFERENCES status(id),
   rating DECIMAL(2,1) DEFAULT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -67,7 +67,7 @@ CREATE TABLE IF NOT EXISTS books (
   cover_path VARCHAR(500),
   genres TEXT,
   total_pages INTEGER,
-  status_id INTEGER NOT NULL REFERENCES statuses(id),
+  status_id INTEGER NOT NULL REFERENCES status(id),
   rating DECIMAL(2,1) DEFAULT NULL,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -79,19 +79,19 @@ CREATE TABLE IF NOT EXISTS books (
 -- ============================================
 
 -- Statuses for Movies (3 states)
-INSERT INTO statuses (description) VALUES
+INSERT INTO status (description) VALUES
   ('Pending'),
   ('Watched'),
   ('Favorite')
 ON CONFLICT (description) DO NOTHING;
 
 -- Statuses for Series (4 states - includes Watching)
-INSERT INTO statuses (description) VALUES
+INSERT INTO status (description) VALUES
   ('Watching')
 ON CONFLICT (description) DO NOTHING;
 
 -- Statuses for Books (4 states - PHASE 4)
-INSERT INTO statuses (description) VALUES
+INSERT INTO status (description) VALUES
   ('Reading'),
   ('Read')
 ON CONFLICT (description) DO NOTHING;
@@ -109,11 +109,8 @@ CREATE INDEX IF NOT EXISTS idx_movies_year ON movies(year);
 -- Index for faster filtering by status
 CREATE INDEX IF NOT EXISTS idx_movies_status_id ON movies(status_id);
 
--- Index for token lookups
-CREATE INDEX IF NOT EXISTS idx_valid_tokens_token ON valid_tokens(token);
-
--- Index for user movies (by token)
-CREATE INDEX IF NOT EXISTS idx_movies_user_token ON movies(user_token);
+-- NOTA: en versiones antiguas había aquí un índice sobre movies(user_token),
+-- pero esa columna no existe (causaba error al ejecutar este script).
 
 -- Index for rating (para filtros y ordenamiento)
 CREATE INDEX IF NOT EXISTS idx_movies_rating ON movies(rating DESC);
@@ -164,108 +161,68 @@ CREATE INDEX IF NOT EXISTS idx_books_isbn ON books(isbn);
 
 -- ============================================
 -- 4. ENABLE ROW LEVEL SECURITY (RLS)
+--    Políticas con Supabase Auth: auth.uid() = usuario logueado
 -- ============================================
 
--- Enable RLS on movies table
+-- MOVIES RLS
 ALTER TABLE movies ENABLE ROW LEVEL SECURITY;
 
--- Create function to check valid token
-CREATE OR REPLACE FUNCTION check_auth_token()
-RETURNS BOOLEAN AS $$
-BEGIN
-  -- Check if token exists in valid_tokens table and is active
-  RETURN EXISTS (
-    SELECT 1 FROM valid_tokens 
-    WHERE token = current_setting('request.headers', true)::json->>'x-auth-token'
-    AND active = TRUE
-  );
-END;
-$$ LANGUAGE plpgsql STABLE;
+DROP POLICY IF EXISTS "auth_select" ON movies;
+CREATE POLICY "auth_select" ON movies
+  FOR SELECT USING (auth.uid() IS NOT NULL);
 
--- RLS Policies
+DROP POLICY IF EXISTS "auth_insert" ON movies;
+CREATE POLICY "auth_insert" ON movies
+  FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
 
--- SELECT: Allow public read (no token required)
-DROP POLICY IF EXISTS "Allow public read access" ON movies;
-CREATE POLICY "Allow public read access"
-  ON movies FOR SELECT
-  USING (TRUE);
+DROP POLICY IF EXISTS "auth_update" ON movies;
+CREATE POLICY "auth_update" ON movies
+  FOR UPDATE USING (auth.uid() IS NOT NULL)
+  WITH CHECK (auth.uid() IS NOT NULL);
 
--- INSERT: Require valid token
-DROP POLICY IF EXISTS "Allow insert with valid token" ON movies;
-CREATE POLICY "Allow insert with valid token"
-  ON movies FOR INSERT
-  WITH CHECK (check_auth_token());
+DROP POLICY IF EXISTS "auth_delete" ON movies;
+CREATE POLICY "auth_delete" ON movies
+  FOR DELETE USING (auth.uid() IS NOT NULL);
 
--- UPDATE: Require valid token
-DROP POLICY IF EXISTS "Allow update with valid token" ON movies;
-CREATE POLICY "Allow update with valid token"
-  ON movies FOR UPDATE
-  USING (check_auth_token())
-  WITH CHECK (check_auth_token());
-
--- DELETE: Require valid token
-DROP POLICY IF EXISTS "Allow delete with valid token" ON movies;
-CREATE POLICY "Allow delete with valid token"
-  ON movies FOR DELETE
-  USING (check_auth_token());
-
--- SERIES RLS POLICIES
--- Enable RLS on series table
+-- SERIES RLS
 ALTER TABLE series ENABLE ROW LEVEL SECURITY;
 
--- SELECT: Allow public read (no token required)
-DROP POLICY IF EXISTS "Allow public read access" ON series;
-CREATE POLICY "Allow public read access"
-  ON series FOR SELECT
-  USING (TRUE);
+DROP POLICY IF EXISTS "auth_select" ON series;
+CREATE POLICY "auth_select" ON series
+  FOR SELECT USING (auth.uid() IS NOT NULL);
 
--- INSERT: Require valid token
-DROP POLICY IF EXISTS "Allow insert with valid token" ON series;
-CREATE POLICY "Allow insert with valid token"
-  ON series FOR INSERT
-  WITH CHECK (check_auth_token());
+DROP POLICY IF EXISTS "auth_insert" ON series;
+CREATE POLICY "auth_insert" ON series
+  FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
 
--- UPDATE: Require valid token
-DROP POLICY IF EXISTS "Allow update with valid token" ON series;
-CREATE POLICY "Allow update with valid token"
-  ON series FOR UPDATE
-  USING (check_auth_token())
-  WITH CHECK (check_auth_token());
+DROP POLICY IF EXISTS "auth_update" ON series;
+CREATE POLICY "auth_update" ON series
+  FOR UPDATE USING (auth.uid() IS NOT NULL)
+  WITH CHECK (auth.uid() IS NOT NULL);
 
--- DELETE: Require valid token
-DROP POLICY IF EXISTS "Allow delete with valid token" ON series;
-CREATE POLICY "Allow delete with valid token"
-  ON series FOR DELETE
-  USING (check_auth_token());
+DROP POLICY IF EXISTS "auth_delete" ON series;
+CREATE POLICY "auth_delete" ON series
+  FOR DELETE USING (auth.uid() IS NOT NULL);
 
--- BOOKS RLS POLICIES (PHASE 4)
--- Enable RLS on books table
+-- BOOKS RLS (PHASE 4)
 ALTER TABLE books ENABLE ROW LEVEL SECURITY;
 
--- SELECT: Allow public read (no token required)
-DROP POLICY IF EXISTS "Allow public read access" ON books;
-CREATE POLICY "Allow public read access"
-  ON books FOR SELECT
-  USING (TRUE);
+DROP POLICY IF EXISTS "auth_select" ON books;
+CREATE POLICY "auth_select" ON books
+  FOR SELECT USING (auth.uid() IS NOT NULL);
 
--- INSERT: Require valid token
-DROP POLICY IF EXISTS "Allow insert with valid token" ON books;
-CREATE POLICY "Allow insert with valid token"
-  ON books FOR INSERT
-  WITH CHECK (check_auth_token());
+DROP POLICY IF EXISTS "auth_insert" ON books;
+CREATE POLICY "auth_insert" ON books
+  FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
 
--- UPDATE: Require valid token
-DROP POLICY IF EXISTS "Allow update with valid token" ON books;
-CREATE POLICY "Allow update with valid token"
-  ON books FOR UPDATE
-  USING (check_auth_token())
-  WITH CHECK (check_auth_token());
+DROP POLICY IF EXISTS "auth_update" ON books;
+CREATE POLICY "auth_update" ON books
+  FOR UPDATE USING (auth.uid() IS NOT NULL)
+  WITH CHECK (auth.uid() IS NOT NULL);
 
--- DELETE: Require valid token
-DROP POLICY IF EXISTS "Allow delete with valid token" ON books;
-CREATE POLICY "Allow delete with valid token"
-  ON books FOR DELETE
-  USING (check_auth_token());
+DROP POLICY IF EXISTS "auth_delete" ON books;
+CREATE POLICY "auth_delete" ON books
+  FOR DELETE USING (auth.uid() IS NOT NULL);
 
 -- ============================================
 -- 5. AUTO-UPDATE TIMESTAMP
@@ -302,55 +259,56 @@ CREATE TRIGGER update_books_updated_at
   EXECUTE FUNCTION update_updated_at_column();
 
 -- ============================================
--- 6. ENABLE RLS ON valid_tokens (OPTIONAL)
+-- 6. READ-ONLY status TABLE
 -- ============================================
 
--- Protect valid_tokens table (admin only view)
-ALTER TABLE valid_tokens ENABLE ROW LEVEL SECURITY;
-
--- Allow anyone to check if a token is valid (via check_auth_token function)
-DROP POLICY IF EXISTS "Allow token validation" ON valid_tokens;
-CREATE POLICY "Allow token validation"
-  ON valid_tokens FOR SELECT
+-- La tabla de estados es de solo lectura para el cliente
+-- (la lee también el workflow "Keep Supabase Alive" sin sesión)
+ALTER TABLE status ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Allow public read access" ON status;
+CREATE POLICY "Allow public read access"
+  ON status FOR SELECT
   USING (TRUE);
+-- Sin políticas de INSERT/UPDATE/DELETE → el cliente no puede modificar estados
 
 -- ============================================
--- 7. ADD YOUR FIRST TOKEN (REQUIRED!)
+-- 7. CREATE YOUR USER (Supabase Auth)
 -- ============================================
--- IMPORTANT: Replace 'your-secret-token-here' with your own secure token!
--- Generate one with: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-
-INSERT INTO valid_tokens (token, description) 
-VALUES ('your-secret-token-here', 'Development token - CHANGE THIS!')
-ON CONFLICT (token) DO NOTHING;
+-- No hay tokens que insertar. Crea tu cuenta desde la propia web
+-- (modal de login → Sign up) con email y contraseña, o desde
+-- Dashboard → Authentication → Users → Add user.
+--
+-- Recomendado tras crear tu cuenta:
+--   Dashboard → Authentication → Providers → Email:
+--     OFF "Allow new users to sign up"  (solo tú tienes cuenta)
 
 -- ============================================
 -- HELPFUL QUERIES
 -- ============================================
 
--- View all tokens (to verify setup)
--- SELECT id, token, description, active, created_at FROM valid_tokens;
+-- View all users (to verify setup)
+-- SELECT id, email, created_at FROM auth.users;
 
 -- View movies count by status
 -- SELECT s.description, COUNT(m.id) as count 
 -- FROM movies m 
--- RIGHT JOIN statuses s ON m.status_id = s.id 
+-- RIGHT JOIN status s ON m.status_id = s.id 
 -- GROUP BY s.id, s.description;
 
 -- View series count by status
 -- SELECT s.description, COUNT(ser.id) as count 
 -- FROM series ser 
--- RIGHT JOIN statuses s ON ser.status_id = s.id 
+-- RIGHT JOIN status s ON ser.status_id = s.id 
 -- GROUP BY s.id, s.description;
 
 -- View books count by status (PHASE 4)
 -- SELECT s.description, COUNT(b.id) as count 
 -- FROM books b 
--- RIGHT JOIN statuses s ON b.status_id = s.id 
+-- RIGHT JOIN status s ON b.status_id = s.id 
 -- GROUP BY s.id, s.description;
 
--- Mark a token as inactive (revoke access)
--- UPDATE valid_tokens SET active = false WHERE token = 'token-to-revoke';
+-- Revoke access: borra la usuario desde
+--   Dashboard → Authentication → Users → Delete user
 
 -- Delete all movies (be careful!)
 -- DELETE FROM movies;
@@ -395,11 +353,14 @@ ON CONFLICT (token) DO NOTHING;
 -- SECURITY CHECKLIST
 -- ============================================
 -- ✓ Row Level Security (RLS) enabled on tables
--- ✓ Token validation function created
+-- ✓ Políticas basadas en auth.uid() (Supabase Auth): sin secretos en el cliente
+-- ✓ Sin tabla de tokens: nada que filtrar en el bundle de JavaScript
+-- ✓ Tabla status de solo lectura para el cliente
 -- ✓ Indexes created for performance
 -- ✓ Timestamps auto-updated
--- ✓ All default statuses inserted
--- ⚠️ TODO: Replace 'your-secret-token-here' with a real token!
--- ⚠️ TODO: Never commit .env file with tokens to git!
+-- ✓ All default status inserted
+-- ⚠️ TODO: Crea tu cuenta (web o Dashboard → Authentication → Users)
+--          y apaga "Allow new users to sign up" en Providers → Email
+-- ⚠️ TODO: Never commit .env file with keys to git!
 -- ⚠️ TODO: Use HTTPS only in production (Netlify provides this)
--- ⚠️ TODO: Rotate tokens periodically
+-- ⚠️ TODO: Activa los backups automáticos (.github/workflows/backup-database.yml)

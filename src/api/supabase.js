@@ -7,29 +7,31 @@
  */
 
 import config from '../config.js';
+import { supabase } from './supabase-client.js';
 
 /**
  * Función auxiliar para hacer fetch a Supabase
  * Maneja headers, autenticación y errores
+ *
+ * La autenticación es Supabase Auth: si hay sesión, se envía su JWT
+ * (Authorization: Bearer <access_token>); si no, la clave anónima.
+ * El servidor valida el JWT y aplica las políticas RLS con auth.uid().
  */
-const supabaseFetch = async (endpoint, options = {}, token = null) => {
+const supabaseFetch = async (endpoint, options = {}) => {
   const url = `${config.supabase.url}/rest/v1/${endpoint}`;
   
-  const apiKey = config.supabase.anonKey;
-  
+  // JWT de la sesión activa (Supabase Auth); sin sesión → clave anónima
+  const { data: authData } = await supabase.auth.getSession();
+  const bearer = authData.session?.access_token ?? config.supabase.anonKey;
+
   const headers = {
-    'apikey': apiKey,
-    'Authorization': `Bearer ${apiKey}`,
+    'apikey': config.supabase.anonKey,
+    'Authorization': `Bearer ${bearer}`,
     'Content-Type': 'application/json',
     'Prefer': 'return=representation',
     ...options.headers,
   };
 
-  // Si hay token, añadirlo al header para validación en RLS
-  if (token) {
-    headers['x-auth-token'] = token;
-  }
-  
   const response = await fetch(url, {
     ...options,
     headers,
@@ -102,37 +104,34 @@ export const moviesApi = {
   /**
    * POST /movies - Crear una película
    * @param {Object} movie - {title, year, status_id, poster_path}
-   * @param {string} token - Token de autenticación
    */
-  create: async (movie, token) => {
+  create: async (movie) => {
     return supabaseFetch('movies', {
       method: 'POST',
       body: JSON.stringify(movie),
-    }, token);
+    });
   },
 
   /**
    * PATCH /movies?id=eq.{id} - Actualizar una película
    * @param {number} id - ID de la película
    * @param {Object} updates - Campos a actualizar
-   * @param {string} token - Token de autenticación
    */
-  update: async (id, updates, token) => {
+  update: async (id, updates) => {
     return supabaseFetch(`movies?id=eq.${id}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
-    }, token);
+    });
   },
 
   /**
    * DELETE /movies?id=eq.{id} - Eliminar una película
    * @param {number} id - ID de la película
-   * @param {string} token - Token de autenticación
    */
-  delete: async (id, token) => {
+  delete: async (id) => {
     return supabaseFetch(`movies?id=eq.${id}`, {
       method: 'DELETE',
-    }, token);
+    });
   },
 };
 
@@ -193,37 +192,34 @@ export const seriesApi = {
   /**
    * POST /series - Crear una serie
    * @param {Object} series - {title, year, status_id, poster_path, genres, total_seasons}
-   * @param {string} token - Token de autenticación
    */
-  create: async (series, token) => {
+  create: async (series) => {
     return supabaseFetch('series', {
       method: 'POST',
       body: JSON.stringify(series),
-    }, token);
+    });
   },
 
   /**
    * PATCH /series?id=eq.{id} - Actualizar una serie
    * @param {number} id - ID de la serie
    * @param {Object} updates - Campos a actualizar
-   * @param {string} token - Token de autenticación
    */
-  update: async (id, updates, token) => {
+  update: async (id, updates) => {
     return supabaseFetch(`series?id=eq.${id}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
-    }, token);
+    });
   },
 
   /**
    * DELETE /series?id=eq.{id} - Eliminar una serie
    * @param {number} id - ID de la serie
-   * @param {string} token - Token de autenticación
    */
-  delete: async (id, token) => {
+  delete: async (id) => {
     return supabaseFetch(`series?id=eq.${id}`, {
       method: 'DELETE',
-    }, token);
+    });
   },
 };
 
@@ -271,30 +267,30 @@ export const booksApi = {
   /**
    * POST /books - Crear un libro
    */
-  create: async (book, token) => {
+  create: async (book) => {
     return supabaseFetch('books', {
       method: 'POST',
       body: JSON.stringify(book),
-    }, token);
+    });
   },
 
   /**
    * PATCH /books?id=eq.{id} - Actualizar un libro
    */
-  update: async (id, updates, token) => {
+  update: async (id, updates) => {
     return supabaseFetch(`books?id=eq.${id}`, {
       method: 'PATCH',
       body: JSON.stringify(updates),
-    }, token);
+    });
   },
 
   /**
    * DELETE /books?id=eq.{id} - Eliminar un libro
    */
-  delete: async (id, token) => {
+  delete: async (id) => {
     return supabaseFetch(`books?id=eq.${id}`, {
       method: 'DELETE',
-    }, token);
+    });
   },
 
   /**

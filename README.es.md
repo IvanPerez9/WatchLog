@@ -50,7 +50,7 @@ Aplicación web para gestionar tu biblioteca de películas, series y libros. Tra
 
 ### Core
 - 🎬 **Películas, Series y Libros** - CRUD completo para películas, series TV y libros
-- 🔐 **Autenticación segura** - Token-based con validación en base de datos
+- 🔐 **Autenticación segura** - Email + contraseña con Supabase Auth (JWT, sin secretos en el frontend)
 - 💾 **Persistencia** - Todos los datos guardados en PostgreSQL (Supabase)
 
 ### Gestión de Estados
@@ -121,7 +121,6 @@ Crear archivo `.env` en la raíz:
 VITE_SUPABASE_URL=https://tu-proyecto.supabase.co
 VITE_SUPABASE_ANON_KEY=tu_anon_key
 VITE_TMDB_API_KEY=tu_tmdb_api_key
-VITE_AUTH_TOKEN=tu_token_secreto_aqui
 ```
 
 ⚠️ **Seguridad**: Agregar `.env` a `.gitignore` - ya está aquí, ¡nunca hagas push de este archivo!
@@ -134,20 +133,15 @@ Referencia: Ver `.env.example` para la estructura
 2. Crear una API key (hay tier gratuito)
 3. Agregar a `.env` como `VITE_TMDB_API_KEY`
 
-### 6. Crear tu token de autenticación
+### 6. Activar Supabase Auth
 
-Generar un token fuerte y aleatorio (sin espacios):
-
-```bash
-# Linux/Mac
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-
-# O usa un generador online: https://random.org/strings/
-```
-
-Luego:
-1. Agregarlo a `.env` como `VITE_AUTH_TOKEN`
-2. Agregarlo a Supabase: SQL Editor → Insert en tabla `valid_tokens`
+1. Dashboard → **Authentication → Providers → Email**:
+   - Activar el provider Email
+   - **OFF** en "Confirm email"
+   - **ON** en "Allow new users to sign up"
+2. Arrancar la app y crear tu cuenta desde el modal de login (email + contraseña)
+3. Volver a **Authentication → Providers → Email** y poner **OFF**
+   "Allow new users to sign up" para que solo tú tengas cuenta
 
 ### 7. Iniciar desarrollo
 
@@ -167,7 +161,7 @@ Abre http://localhost:3000
 - ⭐ Filtra por rating mínimo
 
 ### Gestionar Contenido
-Inicia sesión con tu token para:
+Inicia sesión con tu email y contraseña para:
 - ➕ Agregar películas/series nuevas
 - ⭐ Valora con precisión de media estrella
 - 🎯 Cambia estado
@@ -205,7 +199,7 @@ Inicia sesión con tu token para:
 | Iconos | Lucide React | Icons modernos |
 | Backend | Supabase | PostgreSQL + API REST |
 | Datos externos | TMDB API | Info películas |
-| Auth | Token-based | Seguridad |
+| Auth | Supabase Auth (email + contraseña) | Seguridad |
 
 ## 📁 Estructura
 
@@ -269,6 +263,20 @@ npm run preview  # Vista previa del build
 El archivo `.env` debe estar en `.gitignore` (no commitear nunca).
 
 Usar `.env.example` como referencia para nuevos contribuidores.
+
+### Backups de la base de datos
+
+El plan gratis de Supabase no incluye backups automáticos. Este repo trae
+`.github/workflows/backup-database.yml`: un `pg_dump` **semanal** (solo datos,
+cifrado con GPG) subido como artifact de Actions (se conserva 90 días).
+
+Configuración: repo → **Settings → Secrets and variables → Actions** y añadir:
+- `DATABASE_URL` — cadena de conexión **Session pooler** de Supabase (Connect → URI).
+  Los runners de GitHub son IPv4; la conexión directa de Supabase es IPv6.
+- `BACKUP_PASSPHRASE` — frase de paso para descifrar el backup.
+
+Restaurar: descargar el artifact → `gpg -d archivo | gunzip > backup.sql` →
+pegarlo en el SQL Editor de Supabase.
 
 ## 📄 Licencia
 
