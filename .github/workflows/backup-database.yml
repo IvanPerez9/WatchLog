@@ -1,34 +1,49 @@
 name: Backup database
 
-# Backup diario de la base de datos (el plan gratis no incluye backups)
+# Backup cifrado de la base de datos (el plan gratis no incluye backups)
+# Cada 15 días (días 1 y 16) genera un dump por tipo de contenido y lo
+# sube cifrado al propio repo dentro de backup/:
+#   backup/watchlog-YYYY-MM-DD-peliculas.sql.gz.gpg
+#   backup/watchlog-YYYY-MM-DD-series.sql.gz.gpg
+#   backup/watchlog-YYYY-MM-DD-libros.sql.gz.gpg
+# (cleanup-backups.yml se encarga de borrar los de más de 30 días)
+#
 # Requiere 2 secretos en Settings → Secrets and variables → Actions:
 #   DATABASE_URL      - Conexión "Session pooler" de Supabase (Connect → URI)
 #                       (los runners de GitHub no soportan IPv6: NO usar la conexión directa)
 #   BACKUP_PASSPHRASE - Frase de paso para descifrar el backup
 #
-# Restaurar: descargar artifact → gpg -d archivo | gunzip > backup.sql
+# Restaurar: descargar el archivo → gpg -d archivo | gunzip > backup.sql
 #            → pegar en el SQL Editor de Supabase (funciona con las tablas existentes)
 
 on:
   schedule:
-    - cron: '0 5 * * *' # cada día 05:00 UTC
+    - cron: '0 3 1,16 * *' # días 1 y 16 de cada mes (~cada 15 días), 03:00 UTC
   workflow_dispatch: # ejecución manual desde la pestaña Actions
+
+permissions:
+  contents: write # para poder hacer commit de los backups
+
+concurrency:
+  group: backup-database
+  cancel-in-progress: false
 
 jobs:
   backup:
     runs-on: ubuntu-latest
     container:
       image: postgres:latest # pg_dump siempre actualizado
-    permissions:
-      contents: read
 
     steps:
-      - name: Instalar gpg
+      - name: Instalar git y gpg
         run: |
           apt-get update -qq
-          apt-get install -y -qq gnupg > /dev/null
+          apt-get install -y -qq git gnupg ca-certificates > /dev/null
 
-      - name: Generar backup cifrado
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Generar backups cifrados (películas, series, libros)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
@@ -44,31 +59,46 @@ jobs:
           fi
 
           DATE=$(date -u +%Y-%m-%d)
-          FILE="watchlog-backup-$DATE.sql.gz.gpg"
+          mkdir -p backup
 
-          # Solo datos del esquema public (el esquema vive en el repo)
-          # --inserts: INSERT en vez de COPY → se puede pegar en el SQL Editor
-          pg_dump "$DATABASE_URL" \
-            --data-only --schema=public \
-            --inserts --column-inserts \
-            --no-owner --no-privileges \
-            | gzip -9 \
-            | gpg --batch --yes --symmetric --cipher-algo AES256 \
-                --passphrase "$BACKUP_PASSPHRASE" \
-                --output "$FILE"
+          dump() {
+            local table="$1" tipo="$2"
+            local file="backup/watchlog-$DATE-$tipo.sql.gz.gpg"
+            # Solo datos de la tabla; --column-inserts: INSERT con nombres de
+            # columna → se puede pegar en el SQL Editor
+            pg_dump "$DATABASE_URL" \
+              --data-only --table="$table" \
+              --inserts --column-inserts \
+              --no-owner --no-privileges \
+              | gzip -9 \
+              | gpg --batch --yes --pinentry-mode loopback --symmetric \
+                  --cipher-algo AES256 \
+                  --passphrase "$BACKUP_PASSPHRASE" \
+                  --output "$file"
+            local size
+            size=$(stat -c %s "$file")
+            echo "$table -> $file ($size bytes)"
+            if [ "$size" -lt 100 ]; then
+              echo "::error::El backup de $table es sospechosamente pequeño"
+              exit 1
+            fi
+          }
 
-          SIZE=$(stat -c %s "$FILE")
-          echo "Tamaño: $SIZE bytes"
-          if [ "$SIZE" -lt 100 ]; then
-            echo "::error::El backup es sospechosamente pequeño"
-            exit 1
+          dump movies peliculas
+          dump series series
+          dump books libros
+
+      - name: Subir al repo
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backup/
+          if git diff --cached --quiet; then
+            echo "No hay cambios: los backups de hoy ya están subidos"
+            exit 0
           fi
-          echo "FILE=$FILE" >> "$GITHUB_ENV"
-
-      - name: Subir backup (artefacto, 90 días)
-        uses: actions/upload-artifact@v4
-        with:
-          name: ${{ env.FILE }}
-          path: ${{ env.FILE }}
-          retention-days: 90
-          if-no-files-found: error
+          git commit -m "backup: $(date -u +%F) (peliculas, series, libros) [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "Backups subidos al repo"

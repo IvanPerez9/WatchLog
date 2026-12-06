@@ -266,16 +266,22 @@ Usar `.env.example` como referencia para nuevos contribuidores.
 
 ### Backups de la base de datos
 
-El plan gratis de Supabase no incluye backups automáticos. Este repo trae
-`.github/workflows/backup-database.yml`: un `pg_dump` **semanal** (solo datos,
-cifrado con GPG) subido como artifact de Actions (se conserva 90 días).
+El plan gratis de Supabase no incluye backups automáticos. Este repo trae dos
+workflows de GitHub Actions:
+
+- `.github/workflows/backup-database.yml` — cada **15 días** (días 1 y 16) hace un
+  `pg_dump` por tipo de contenido (películas, series, libros), lo comprime y lo
+  cifra con GPG, y lo sube al propio repo como
+  `backup/watchlog-AAAA-MM-DD-<tipo>.sql.gz.gpg`.
+- `.github/workflows/cleanup-backups.yml` — cada **mes** borra los backups con más
+  de 30 días de vigencia.
 
 Configuración: repo → **Settings → Secrets and variables → Actions** y añadir:
 - `DATABASE_URL` — cadena de conexión **Session pooler** de Supabase (Connect → URI).
   Los runners de GitHub son IPv4; la conexión directa de Supabase es IPv6.
 - `BACKUP_PASSPHRASE` — frase de paso para descifrar el backup.
 
-Restaurar: descargar el artifact → `gpg -d archivo | gunzip > backup.sql` →
+Restaurar: descargar el archivo → `gpg -d archivo | gunzip > backup.sql` →
 pegarlo en el SQL Editor de Supabase.
 
 ## 📄 Licencia

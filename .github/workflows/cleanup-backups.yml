@@ -1,0 +1,57 @@
+name: Limpieza de backups
+
+# Cada mes (día 1) borra del repo los backups con más de 30 días de vigencia.
+# La fecha se lee del propio nombre de archivo:
+#   backup/watchlog-YYYY-MM-DD-<tipo>.sql.gz.gpg
+
+on:
+  schedule:
+    - cron: '0 4 1 * *' # día 1 de cada mes, 04:00 UTC (una hora después del backup)
+  workflow_dispatch: # ejecución manual desde la pestaña Actions
+
+permissions:
+  contents: write # para poder hacer commit del borrado
+
+concurrency:
+  group: cleanup-backups
+  cancel-in-progress: false
+
+jobs:
+  cleanup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Borrar backups con más de 30 días
+        run: |
+          set -euo pipefail
+          CUTOFF_TS=$(date -u -d '30 days ago' +%s)
+          DELETED=0
+          for f in backup/watchlog-*.sql.gz.gpg; do
+            [ -f "$f" ] || continue
+            base=$(basename "$f")
+            d=$(printf '%s' "$base" | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -n1 || true)
+            [ -n "$d" ] || continue
+            ts=$(date -u -d "$d" +%s)
+            if [ "$ts" -lt "$CUTOFF_TS" ]; then
+              echo "Borrando $base (fecha $d)"
+              rm -f "$f"
+              DELETED=$((DELETED + 1))
+            fi
+          done
+          echo "Backups borrados: $DELETED"
+
+      - name: Commitar el borrado
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A backup/
+          if git diff --cached --quiet; then
+            echo "No hay nada que borrar"
+            exit 0
+          fi
+          git commit -m "chore(backup): borra backups de más de 30 días ($(date -u +%F)) [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main

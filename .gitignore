@@ -33,8 +33,10 @@ lerna-debug.log*
 *.sln
 *.sw?
 
-# Backups con datos personales (no subirlos a un repo público)
-backup/
+# En backup/ solo se suben los dumps cifrados (*.sql.gz.gpg);
+# el resto (JSON sin cifrar con datos personales) se queda fuera
+backup/*
+!backup/*.sql.gz.gpg
 
 # Local tooling artifacts
 .claude/
