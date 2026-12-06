@@ -8,6 +8,10 @@ name: Backup database
 #   backup/watchlog-YYYY-MM-DD-libros.sql.gz.gpg
 # (cleanup-backups.yml se encarga de borrar los de más de 30 días)
 #
+# El job corre en el runner normal (git y gpg ya instalados) y lanza
+# pg_dump desde la imagen oficial postgres:latest vía docker, para que
+# el cliente siempre esté actualizado sin depender del contenedor del job.
+#
 # Requiere 2 secretos en Settings → Secrets and variables → Actions:
 #   DATABASE_URL      - Conexión "Session pooler" de Supabase (Connect → URI)
 #                       (los runners de GitHub no soportan IPv6: NO usar la conexión directa)
@@ -31,15 +35,8 @@ concurrency:
 jobs:
   backup:
     runs-on: ubuntu-latest
-    container:
-      image: postgres:latest # pg_dump siempre actualizado
 
     steps:
-      - name: Instalar git y gpg
-        run: |
-          apt-get update -qq
-          apt-get install -y -qq git gnupg ca-certificates > /dev/null
-
       - name: Checkout
         uses: actions/checkout@v4
 
@@ -58,18 +55,17 @@ jobs:
             exit 1
           fi
 
-          DATE=$(date -u +%Y-%m-%d)
+          DATE=$(date -u +%F)
           mkdir -p backup
 
           dump() {
             local table="$1" tipo="$2"
             local file="backup/watchlog-$DATE-$tipo.sql.gz.gpg"
-            # Solo datos de la tabla; --column-inserts: INSERT con nombres de
-            # columna → se puede pegar en el SQL Editor
-            pg_dump "$DATABASE_URL" \
-              --data-only --table="$table" \
-              --inserts --column-inserts \
-              --no-owner --no-privileges \
+            # pg_dump desde la imagen oficial (siempre actualizado);
+            # --column-inserts: INSERT con nombres de columna → se puede
+            # pegar en el SQL Editor
+            docker run --rm -e DATABASE_URL -e TABLE="$table" postgres:latest \
+              sh -c 'pg_dump "$DATABASE_URL" --data-only --table="$TABLE" --inserts --column-inserts --no-owner --no-privileges' \
               | gzip -9 \
               | gpg --batch --yes --pinentry-mode loopback --symmetric \
                   --cipher-algo AES256 \
@@ -91,6 +87,7 @@ jobs:
       - name: Subir al repo
         run: |
           set -euo pipefail
+          echo "cwd=$(pwd) | $(git --version)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add backup/
