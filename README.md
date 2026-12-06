@@ -274,19 +274,17 @@ The Supabase free plan has no automatic backups. This repo ships two GitHub
 Actions workflows:
 
 - `.github/workflows/backup-database.yml` — every **15 days** (1st and 16th) it
-  runs a `pg_dump` per content type (movies, series, books), compresses and
-  GPG-encrypts it, and commits the files to this repo as
-  `backup/watchlog-YYYY-MM-DD-<type>.sql.gz.gpg`.
+  exports movies, series and books to **plain JSON** and commits the files to
+  this repo as `backup/watchlog-YYYY-MM-DD-<type>.json`.
 - `.github/workflows/cleanup-backups.yml` — **monthly**, deletes backups older
   than 30 days.
 
 Setup: repo → **Settings → Secrets and variables → Actions** and add:
 - `DATABASE_URL` — Supabase **Session pooler** connection string (Connect → URI).
   GitHub runners are IPv4-only, the direct connection is IPv6.
-- `BACKUP_PASSPHRASE` — passphrase to decrypt the backups.
 
-Restore: download the file → `gpg -d file | gunzip > backup.sql` →
-paste into the Supabase SQL Editor.
+Restore: `node scripts/json-to-sql.mjs backup/watchlog-YYYY-MM-DD-books.json`
+→ paste the generated SQL into the Supabase SQL Editor.
 
 ## 📄 License
 

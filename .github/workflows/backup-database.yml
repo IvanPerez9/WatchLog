@@ -1,24 +1,26 @@
 name: Backup database
 
-# Backup cifrado de la base de datos (el plan gratis no incluye backups)
-# Cada 15 días (días 1 y 16) genera un dump por tipo de contenido y lo
-# sube cifrado al propio repo dentro de backup/:
-#   backup/watchlog-YYYY-MM-DD-peliculas.sql.gz.gpg
-#   backup/watchlog-YYYY-MM-DD-series.sql.gz.gpg
-#   backup/watchlog-YYYY-MM-DD-libros.sql.gz.gpg
+# Backup de la base de datos en JSON (el plan gratis no incluye backups)
+# Cada 15 días (días 1 y 16) exporta cada tipo de contenido a JSON legible
+# y lo sube al propio repo dentro de backup/:
+#   backup/watchlog-YYYY-MM-DD-peliculas.json
+#   backup/watchlog-YYYY-MM-DD-series.json
+#   backup/watchlog-YYYY-MM-DD-libros.json
 # (cleanup-backups.yml se encarga de borrar los de más de 30 días)
 #
-# El job corre en el runner normal (git y gpg ya instalados) y lanza
-# pg_dump desde la imagen oficial postgres:latest vía docker, para que
-# el cliente siempre esté actualizado sin depender del contenedor del job.
+# Los JSON solo contienen títulos/valores de la lista (sin datos personales),
+# así que se suben sin cifrar y se pueden leer directamente en el repo.
 #
-# Requiere 2 secretos en Settings → Secrets and variables → Actions:
-#   DATABASE_URL      - Conexión "Session pooler" de Supabase (Connect → URI)
-#                       (los runners de GitHub no soportan IPv6: NO usar la conexión directa)
-#   BACKUP_PASSPHRASE - Frase de paso para descifrar el backup
+# El job corre en el runner normal (git y jq ya instalados) y lanza psql
+# desde la imagen oficial postgres:latest vía docker, para que el cliente
+# siempre esté actualizado.
 #
-# Restaurar: descargar el archivo → gpg -d archivo | gunzip > backup.sql
-#            → pegar en el SQL Editor de Supabase (funciona con las tablas existentes)
+# Requiere 1 secreto en Settings → Secrets and variables → Actions:
+#   DATABASE_URL - Conexión "Session pooler" de Supabase (Connect → URI)
+#                  (los runners de GitHub no soportan IPv6: NO usar la conexión directa)
+#
+# Restaurar: node scripts/json-to-sql.mjs backup/watchlog-AAAA-MM-DD-<tipo>.json
+#            → pegar el SQL generado en el SQL Editor de Supabase
 
 on:
   schedule:
@@ -40,18 +42,13 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
 
-      - name: Generar backups cifrados (películas, series, libros)
+      - name: Generar backups JSON (películas, series, libros)
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
-          BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
           set -euo pipefail
           if [ -z "$DATABASE_URL" ]; then
             echo "::error::Falta el secreto DATABASE_URL"
-            exit 1
-          fi
-          if [ -z "$BACKUP_PASSPHRASE" ]; then
-            echo "::error::Falta el secreto BACKUP_PASSPHRASE"
             exit 1
           fi
 
@@ -60,24 +57,25 @@ jobs:
 
           dump() {
             local table="$1" tipo="$2"
-            local file="backup/watchlog-$DATE-$tipo.sql.gz.gpg"
-            # pg_dump desde la imagen oficial (siempre actualizado);
-            # --column-inserts: INSERT con nombres de columna → se puede
-            # pegar en el SQL Editor
-            docker run --rm -e DATABASE_URL -e TABLE="$table" postgres:latest \
-              sh -c 'pg_dump "$DATABASE_URL" --data-only --table="$TABLE" --inserts --column-inserts --no-owner --no-privileges' \
-              | gzip -9 \
-              | gpg --batch --yes --pinentry-mode loopback --symmetric \
-                  --cipher-algo AES256 \
-                  --passphrase "$BACKUP_PASSPHRASE" \
-                  --output "$file"
-            local size
-            size=$(stat -c %s "$file")
-            echo "$table -> $file ($size bytes)"
-            if [ "$size" -lt 100 ]; then
-              echo "::error::El backup de $table es sospechosamente pequeño"
+            local file="backup/watchlog-$DATE-$tipo.json"
+            local json
+            # json_agg sobre la tabla entera; si está vacía, psql imprime
+            # una línea en blanco → normalizamos a []
+            json=$(docker run --rm -e DATABASE_URL -e TABLE="$table" postgres:latest \
+              sh -c 'psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 -c "SELECT json_agg(t ORDER BY t.id) FROM $TABLE t;"')
+            if [ -z "$json" ] || [ "$json" = "null" ]; then
+              json='[]'
+            fi
+            # jq valida el JSON y lo deja indentado y legible
+            printf '%s\n' "$json" | jq --indent 2 . > "$file"
+            if ! jq -e 'type == "array"' "$file" > /dev/null; then
+              echo "::error::El backup de $table no es un array JSON válido"
               exit 1
             fi
+            local size count
+            size=$(stat -c %s "$file")
+            count=$(jq length "$file")
+            echo "$table -> $file ($size bytes, $count registros)"
           }
 
           dump movies peliculas
@@ -87,7 +85,6 @@ jobs:
       - name: Subir al repo
         run: |
           set -euo pipefail
-          echo "cwd=$(pwd) | $(git --version)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add backup/

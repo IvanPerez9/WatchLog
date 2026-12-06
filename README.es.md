@@ -269,20 +269,18 @@ Usar `.env.example` como referencia para nuevos contribuidores.
 El plan gratis de Supabase no incluye backups automáticos. Este repo trae dos
 workflows de GitHub Actions:
 
-- `.github/workflows/backup-database.yml` — cada **15 días** (días 1 y 16) hace un
-  `pg_dump` por tipo de contenido (películas, series, libros), lo comprime y lo
-  cifra con GPG, y lo sube al propio repo como
-  `backup/watchlog-AAAA-MM-DD-<tipo>.sql.gz.gpg`.
+- `.github/workflows/backup-database.yml` — cada **15 días** (días 1 y 16) exporta
+  películas, series y libros a **JSON legible** y lo sube al propio repo como
+  `backup/watchlog-AAAA-MM-DD-<tipo>.json`.
 - `.github/workflows/cleanup-backups.yml` — cada **mes** borra los backups con más
   de 30 días de vigencia.
 
 Configuración: repo → **Settings → Secrets and variables → Actions** y añadir:
 - `DATABASE_URL` — cadena de conexión **Session pooler** de Supabase (Connect → URI).
   Los runners de GitHub son IPv4; la conexión directa de Supabase es IPv6.
-- `BACKUP_PASSPHRASE` — frase de paso para descifrar el backup.
 
-Restaurar: descargar el archivo → `gpg -d archivo | gunzip > backup.sql` →
-pegarlo en el SQL Editor de Supabase.
+Restaurar: `node scripts/json-to-sql.mjs backup/watchlog-AAAA-MM-DD-libros.json`
+→ pegar el SQL generado en el SQL Editor de Supabase.
 
 ## 📄 Licencia
 
