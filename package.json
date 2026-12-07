@@ -1,8 +1,8 @@
 {
   "name": "watchlog",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "type": "module",
-  "description": "Movie tracking application",
+  "description": "Ivan's WatchLog - movies, TV series and book tracker",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
