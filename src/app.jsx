@@ -91,12 +91,14 @@ const App = () => {
   /**
    * Cargar datos iniciales
    * Lectura abierta: las políticas RLS permiten SELECT sin sesión,
-   * así que la app se puede navegar sin loguearse. No depende de la
-   * sesión: entrar o salir no recarga (los datos son los mismos).
+   * así que la app se puede navegar sin loguearse.
+   * Se vuelve a cargar al cambiar de sesión por robustez: si la carga
+   * anónima falló (o todavía no está aplicado sql/public-reads.sql),
+   * entrar de nuevo reintenta la petición.
    */
   useEffect(() => {
     loadInitialData();
-  }, []);
+  }, [user?.id]);
 
   // Guardar viewMode en localStorage cuando cambia
   useEffect(() => {
