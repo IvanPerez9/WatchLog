@@ -135,13 +135,12 @@ Referencia: Ver `.env.example` para la estructura
 
 ### 6. Activar Supabase Auth
 
-1. Dashboard → **Authentication → Providers → Email**:
+1. Dashboard → **Authentication → Users → Add user** (email + contraseña).
+   El frontend solo ofrece **Sign in**: las cuentas se crean desde el dashboard.
+2. Dashboard → **Authentication → Providers → Email**:
    - Activar el provider Email
    - **OFF** en "Confirm email"
-   - **ON** en "Allow new users to sign up"
-2. Arrancar la app y crear tu cuenta desde el modal de login (email + contraseña)
-3. Volver a **Authentication → Providers → Email** y poner **OFF**
-   "Allow new users to sign up" para que solo tú tengas cuenta
+   - **OFF** en "Allow new users to sign up"
 
 ### 7. Iniciar desarrollo
 
@@ -154,6 +153,7 @@ Abre http://localhost:3000
 ## 💻 Uso
 
 ### Ver y Buscar
+Navegar **no requiere iniciar sesión**:
 - 👁️ Cambia entre pestañas Películas, Series y Libros
 - 🔍 Busca películas/series por título, año o director
 - 📚 Busca libros por título, autor o ISBN
@@ -161,7 +161,7 @@ Abre http://localhost:3000
 - ⭐ Filtra por rating mínimo
 
 ### Gestionar Contenido
-Inicia sesión con tu email y contraseña para:
+Estas acciones abren primero el diálogo de inicio de sesión:
 - ➕ Agregar películas/series nuevas
 - ⭐ Valora con precisión de media estrella
 - 🎯 Cambia estado
@@ -219,16 +219,13 @@ watchlog/
 │   ├── components/
 │   │   ├── common/                # Componentes reutilizables
 │   │   │   ├── StarRating.jsx
-│   │   │   ├── PosterImage.jsx
-│   │   │   ├── DeleteButton.jsx
-│   │   │   └── StatusSelector.jsx
+│   │   │   └── PosterImage.jsx
 │   │   ├── movies/                # Componentes específicos películas
 │   │   │   └── MovieCard.jsx
 │   │   ├── series/                # Componentes específicos series
 │   │   │   └── SeriesCard.jsx
 │   │   ├── books/                 # Componentes específicos libros
-│   │   │   ├── BookCard.jsx
-│   │   │   └── BookSearchForm.jsx
+│   │   │   └── BookCard.jsx
 │   │   ├── shared/                # Componentes UI compartidos
 │   │   │   ├── AddItemForm.jsx
 │   │   │   ├── Filters.jsx

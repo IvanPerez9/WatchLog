@@ -8,13 +8,15 @@ import { BUTTON_STYLES } from '../../styles/buttonStyles.js';
  * Solo login: el registro de cuentas NO está disponible en el frontend
  * (las cuentas se crean desde el dashboard de Supabase).
  *
+ * La app se puede navegar sin sesión; este modal solo aparece cuando
+ * el usuario intenta una acción de escritura (crear/editar/borrar).
+ *
  * Props:
  *   show      - mostrar u ocultar
- *   forced    - true cuando no hay sesión: sin botón de cerrar
  *   onSignIn  - async (email, password)
- *   onClose    - cerrar el modal (solo si no es forced)
+ *   onClose    - cerrar el modal (siempre disponible)
  */
-const LoginModal = ({ show, forced = false, onSignIn, onClose }) => {
+const LoginModal = ({ show, onSignIn, onClose }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -36,14 +38,12 @@ const LoginModal = ({ show, forced = false, onSignIn, onClose }) => {
       <div className="bg-slate-800 rounded-lg p-4 sm:p-6 md:p-8 w-full max-w-md">
         <div className="flex justify-between items-start sm:items-center mb-4 sm:mb-6 gap-4">
           <h2 className="text-lg sm:text-xl font-semibold text-white">Sign in to WatchLog</h2>
-          {!forced && (
-            <button
-              onClick={onClose}
-              className="text-slate-400 hover:text-white transition flex-shrink-0"
-            >
-              <X size={20} className="sm:w-6 sm:h-6" />
-            </button>
-          )}
+          <button
+            onClick={onClose}
+            className="text-slate-400 hover:text-white transition flex-shrink-0"
+          >
+            <X size={20} className="sm:w-6 sm:h-6" />
+          </button>
         </div>
 
         <div className="space-y-3 sm:space-y-4">
@@ -75,14 +75,12 @@ const LoginModal = ({ show, forced = false, onSignIn, onClose }) => {
             >
               {submitting ? 'Wait...' : 'Sign In'}
             </button>
-            {!forced && (
-              <button
-                onClick={onClose}
-                className="px-3 sm:px-4 py-2 sm:py-3 bg-slate-600 hover:bg-slate-700 text-white rounded-lg transition text-sm flex-1 sm:flex-none text-center"
-              >
-                Cancel
-              </button>
-            )}
+            <button
+              onClick={onClose}
+              className="px-3 sm:px-4 py-2 sm:py-3 bg-slate-600 hover:bg-slate-700 text-white rounded-lg transition text-sm flex-1 sm:flex-none text-center"
+            >
+              Cancel
+            </button>
           </div>
         </div>
 

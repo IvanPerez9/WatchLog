@@ -54,7 +54,7 @@ const App = () => {
   };
 
   // Auth (Supabase Auth: email + contraseña, sin secretos en el JS)
-  const { user, loading: authLoading, login, logout } = useAuth();
+  const { user, login, logout } = useAuth();
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showAddMovieModal, setShowAddMovieModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
@@ -89,13 +89,14 @@ const App = () => {
   const [totalBooks, setTotalBooks] = useState(0);
 
   /**
-   * Cargar datos cuando hay sesión (Supabase Auth)
-   * Sin sesión no se pide nada a la API (las políticas RLS lo rechazarían)
+   * Cargar datos iniciales
+   * Lectura abierta: las políticas RLS permiten SELECT sin sesión,
+   * así que la app se puede navegar sin loguearse. No depende de la
+   * sesión: entrar o salir no recarga (los datos son los mismos).
    */
   useEffect(() => {
-    if (!user) return;
     loadInitialData();
-  }, [user?.id]);
+  }, []);
 
   // Guardar viewMode en localStorage cuando cambia
   useEffect(() => {
@@ -124,7 +125,6 @@ const App = () => {
 
   // Recargar películas/series/libros cuando cambia la página, el filtro o el modo de vista
   useEffect(() => {
-    if (!user) return;
     if (statuses.length > 0) {
       if (viewMode === 'movies') {
         loadMovies();
@@ -137,7 +137,7 @@ const App = () => {
         loadAllBooks();
       }
     }
-  }, [currentPage, filterStatus, viewMode, user?.id]);
+  }, [currentPage, filterStatus, viewMode]);
 
   /**
    * Cargar series desde Supabase con paginación
@@ -1434,7 +1434,6 @@ const App = () => {
                       onStatusChange={handleStatusChange}
                       onDelete={handleDelete}
                       onRatingChange={handleRatingChange}
-                      user={user}
                     />
                   ) : viewMode === 'series' ? (
                     <SeriesCard
@@ -1444,7 +1443,6 @@ const App = () => {
                       onDelete={handleSeriesDelete}
                       onUpdate={handleSeriesUpdate}
                       onRatingChange={handleSeriesRatingChange}
-                      user={user}
                     />
                   ) : (
                     <BookCard
@@ -1453,7 +1451,6 @@ const App = () => {
                       onStatusChange={handleBookStatusChange}
                       onDelete={handleDeleteBook}
                       onRatingChange={handleBookRatingChange}
-                      user={user}
                     />
                   )}
                 </div>
@@ -1486,14 +1483,16 @@ const App = () => {
         )}
       </div>
 
-      {/* Modal de Login (Supabase Auth) */}
+      {/* Modal de Login (Supabase Auth)
+          Solo se abre cuando se intenta una acción de escritura (requireAuth);
+          la navegación y lectura no piden sesión. */}
       <LoginModal
-        show={!user && !authLoading ? true : showLoginModal}
-        forced={!user}
+        show={showLoginModal}
         onSignIn={handleLoginModal}
         onClose={() => {
           setShowLoginModal(false);
           setPendingAction(null);
+          setShouldOpenAddMovieAfterLogin(false);
         }}
       />
 

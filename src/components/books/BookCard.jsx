@@ -9,7 +9,6 @@
  * - onStatusChange: callback cuando cambia el estado
  * - onDelete: callback cuando se elimina
  * - onRatingChange: callback cuando cambia la calificación
- * - user: objeto del usuario actual
  */
 
 import React from 'react';
@@ -17,7 +16,7 @@ import { Trash2 } from 'lucide-react';
 import { getRelativeTime } from '../../utils/dateUtils.js';
 import { StarRating } from '../common/StarRating.jsx';
 
-const BookCard = ({ book, bookStatuses, onStatusChange, onDelete, onRatingChange, user }) => {
+const BookCard = ({ book, bookStatuses, onStatusChange, onDelete, onRatingChange }) => {
   const [hoverRating, setHoverRating] = React.useState(0);
   const rating = book.rating || 0;
 
@@ -30,10 +29,6 @@ const BookCard = ({ book, bookStatuses, onStatusChange, onDelete, onRatingChange
   const handleStarClick = (starNumber, event) => {
     if (isPending) {
       alert('You can\'t rate a book you haven\'t started. Update its status first.');
-      return;
-    }
-    if (!user) {
-      alert('Sign in to rate books');
       return;
     }
     const rect = event.currentTarget.getBoundingClientRect();

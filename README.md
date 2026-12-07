@@ -139,13 +139,12 @@ Reference: See `.env.example` for the structure
 
 ### 6. Enable Supabase Auth
 
-1. Dashboard → **Authentication → Providers → Email**:
+1. Dashboard → **Authentication → Users → Add user** (email + password).
+   The frontend only offers **Sign in** — accounts are created from the dashboard.
+2. Dashboard → **Authentication → Providers → Email**:
    - Enable the Email provider
    - Turn **OFF** "Confirm email"
-   - Turn **ON** "Allow new users to sign up"
-2. Start the app and create your account from the login modal (email + password)
-3. Go back to **Authentication → Providers → Email** and turn **OFF**
-   "Allow new users to sign up" so only you have an account
+   - Turn **OFF** "Allow new users to sign up"
 
 ### 7. Start development
 
@@ -157,9 +156,8 @@ Open http://localhost:3000
 
 ## 💻 Usage
 
-## 💻 Usage
-
 ### View & Search
+Browsing works **without signing in**:
 - 👁️ Switch between Movies, Series and Books tabs
 - 🔍 Search movies/series by title, year, or director
 - 📚 Search books by title, author or ISBN
@@ -167,7 +165,7 @@ Open http://localhost:3000
 - ⭐ Filter by minimum rating
 
 ### Manage Content
-Sign in with your email and password to:
+These actions open the sign-in dialog first:
 - ➕ Add new movies/series
 - ⭐ Rate with half-star precision
 - 🎯 Change status
@@ -225,16 +223,13 @@ watchlog/
 │   ├── components/
 │   │   ├── common/                # Reusable components
 │   │   │   ├── StarRating.jsx
-│   │   │   ├── PosterImage.jsx
-│   │   │   ├── DeleteButton.jsx
-│   │   │   └── StatusSelector.jsx
+│   │   │   └── PosterImage.jsx
 │   │   ├── movies/                # Movie-specific components
 │   │   │   └── MovieCard.jsx
 │   │   ├── series/                # Series-specific components
 │   │   │   └── SeriesCard.jsx
 │   │   ├── books/                 # Book-specific components
-│   │   │   ├── BookCard.jsx
-│   │   │   └── BookSearchForm.jsx
+│   │   │   └── BookCard.jsx
 │   │   ├── shared/                # Shared UI components
 │   │   │   ├── AddItemForm.jsx
 │   │   │   ├── Filters.jsx

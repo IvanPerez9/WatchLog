@@ -9,7 +9,7 @@ import { StarRating } from '../common/StarRating.jsx';
  * Similar to MovieCard but with series-specific information
  * (total_seasons, current_season)
  */
-export const SeriesCard = ({ series, statuses, onDelete, onUpdate, onStatusChange, onRatingChange, user }) => {
+export const SeriesCard = ({ series, statuses, onDelete, onUpdate, onStatusChange, onRatingChange }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [hoverRating, setHoverRating] = useState(0);
   const [editedData, setEditedData] = useState({
@@ -45,11 +45,6 @@ export const SeriesCard = ({ series, statuses, onDelete, onUpdate, onStatusChang
       return;
     }
 
-    if (!user) {
-      alert('Sign in to rate series');
-      return;
-    }
-    
     const rect = event.currentTarget.getBoundingClientRect();
     const clickX = event.clientX - rect.left;
     const isLeftHalf = clickX < rect.width / 2;

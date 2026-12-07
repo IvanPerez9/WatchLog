@@ -161,16 +161,20 @@ CREATE INDEX IF NOT EXISTS idx_books_isbn ON books(isbn);
 
 -- ============================================
 -- 4. ENABLE ROW LEVEL SECURITY (RLS)
---    Políticas con Supabase Auth: auth.uid() = usuario logueado
+--    Lectura pública (USING TRUE): la app se navega sin sesión.
+--    Escritura con sesión: auth.uid() = usuario logueado en Supabase Auth.
 -- ============================================
 
 -- MOVIES RLS
 ALTER TABLE movies ENABLE ROW LEVEL SECURITY;
 
+-- SELECT abierto (ver la lista sin loguearse)
 DROP POLICY IF EXISTS "auth_select" ON movies;
-CREATE POLICY "auth_select" ON movies
-  FOR SELECT USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS "public_select" ON movies;
+CREATE POLICY "public_select" ON movies
+  FOR SELECT USING (TRUE);
 
+-- INSERT/UPDATE/DELETE exigen sesión
 DROP POLICY IF EXISTS "auth_insert" ON movies;
 CREATE POLICY "auth_insert" ON movies
   FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
@@ -188,8 +192,9 @@ CREATE POLICY "auth_delete" ON movies
 ALTER TABLE series ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "auth_select" ON series;
-CREATE POLICY "auth_select" ON series
-  FOR SELECT USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS "public_select" ON series;
+CREATE POLICY "public_select" ON series
+  FOR SELECT USING (TRUE);
 
 DROP POLICY IF EXISTS "auth_insert" ON series;
 CREATE POLICY "auth_insert" ON series
@@ -208,8 +213,9 @@ CREATE POLICY "auth_delete" ON series
 ALTER TABLE books ENABLE ROW LEVEL SECURITY;
 
 DROP POLICY IF EXISTS "auth_select" ON books;
-CREATE POLICY "auth_select" ON books
-  FOR SELECT USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS "public_select" ON books;
+CREATE POLICY "public_select" ON books
+  FOR SELECT USING (TRUE);
 
 DROP POLICY IF EXISTS "auth_insert" ON books;
 CREATE POLICY "auth_insert" ON books

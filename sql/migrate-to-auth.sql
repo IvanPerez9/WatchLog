@@ -56,16 +56,18 @@ DROP FUNCTION IF EXISTS check_auth_token();
 DROP FUNCTION IF EXISTS verify_token(TEXT); -- por si se llegó a crear antes
 
 -- ------------------------------------------------------------
--- 2) NUEVAS POLÍTICAS: requieren sesión de Supabase Auth
---    auth.uid() = identidad del usuario logueado (JWT firmado por Supabase)
+-- 2) NUEVAS POLÍTICAS: SELECT público, escritura con sesión
+--    Lectura  → TRUE            (la app se navega sin loguearse)
+--    Escritura→ auth.uid()      (crear/editar/borrar pide login)
 --    Ningún secreto vive en el JavaScript de la web
 -- ------------------------------------------------------------
 
 -- MOVIES
 ALTER TABLE movies ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "auth_select" ON movies;
-CREATE POLICY "auth_select" ON movies
-  FOR SELECT USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS "public_select" ON movies;
+CREATE POLICY "public_select" ON movies
+  FOR SELECT USING (TRUE);
 DROP POLICY IF EXISTS "auth_insert" ON movies;
 CREATE POLICY "auth_insert" ON movies
   FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
@@ -80,8 +82,9 @@ CREATE POLICY "auth_delete" ON movies
 -- SERIES
 ALTER TABLE series ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "auth_select" ON series;
-CREATE POLICY "auth_select" ON series
-  FOR SELECT USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS "public_select" ON series;
+CREATE POLICY "public_select" ON series
+  FOR SELECT USING (TRUE);
 DROP POLICY IF EXISTS "auth_insert" ON series;
 CREATE POLICY "auth_insert" ON series
   FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
@@ -96,8 +99,9 @@ CREATE POLICY "auth_delete" ON series
 -- BOOKS
 ALTER TABLE books ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "auth_select" ON books;
-CREATE POLICY "auth_select" ON books
-  FOR SELECT USING (auth.uid() IS NOT NULL);
+DROP POLICY IF EXISTS "public_select" ON books;
+CREATE POLICY "public_select" ON books
+  FOR SELECT USING (TRUE);
 DROP POLICY IF EXISTS "auth_insert" ON books;
 CREATE POLICY "auth_insert" ON books
   FOR INSERT WITH CHECK (auth.uid() IS NOT NULL);
@@ -119,9 +123,9 @@ CREATE POLICY "auth_delete" ON books
 -- La tabla de tokens ya no debe existir (esperado: "relation does not exist"):
 -- SELECT * FROM valid_tokens;
 
--- Debe mostrar solo políticas auth_* en movies/series/books
--- y las de lectura pública en status:
-SELECT tablename, policyname, cmd
+-- Debe mostrar SELECT con TRUE (lectura pública) y INSERT/UPDATE/DELETE
+-- con auth.uid() en movies/series/books, y solo lectura pública en status:
+SELECT tablename, policyname, cmd, qual
 FROM pg_policies
 WHERE schemaname = 'public'
 ORDER BY tablename, policyname;

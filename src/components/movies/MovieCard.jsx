@@ -7,7 +7,6 @@
  * - onStatusChange: callback when status changes
  * - onDelete: callback cuando se elimina
  * - onRatingChange: callback cuando cambia la calificación
- * - user: objeto del usuario actual
  */
 
 import React from 'react';
@@ -17,7 +16,7 @@ import { getRatingText } from '../../utils/ratingUtils.js';
 import { getRelativeTime } from '../../utils/dateUtils.js';
 import { StarRating } from '../common/StarRating.jsx';
 
-const MovieCard = ({ movie, statuses, onStatusChange, onDelete, onRatingChange, user }) => {
+const MovieCard = ({ movie, statuses, onStatusChange, onDelete, onRatingChange }) => {
   const posterUrl = tmdbApi.getPosterUrl(movie.poster_path);
   const [hoverRating, setHoverRating] = React.useState(0);
   const rating = movie.rating || 0;
@@ -32,11 +31,6 @@ const MovieCard = ({ movie, statuses, onStatusChange, onDelete, onRatingChange, 
       return;
     }
 
-    if (!user) {
-      alert('Sign in to rate movies');
-      return;
-    }
-    
     const rect = event.currentTarget.getBoundingClientRect();
     const clickX = event.clientX - rect.left;
     const isLeftHalf = clickX < rect.width / 2;
