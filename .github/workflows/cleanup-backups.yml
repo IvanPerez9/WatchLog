@@ -1,4 +1,4 @@
-name: Limpieza de backups
+name: Cleanup backups
 
 # Cada mes (día 1) borra del repo los backups con más de 30 días de vigencia.
 # La fecha se lee del propio nombre de archivo:
