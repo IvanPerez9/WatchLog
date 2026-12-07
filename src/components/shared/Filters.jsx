@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Star, Film, X } from 'lucide-react';
+import { Search, Star, Film, X, ArrowUpDown } from 'lucide-react';
 
 const SEARCH_HINTS = {
   movies: [
@@ -32,7 +32,10 @@ const Filters = ({
   selectedGenre = null,
   onGenreChange,
   genres = [],
-  viewMode = 'movies'
+  viewMode = 'movies',
+  sortBy = null,
+  onSortChange = null,
+  sortOptions = []
 }) => {
   const hints = SEARCH_HINTS[viewMode] || SEARCH_HINTS.movies;
 
@@ -120,6 +123,27 @@ const Filters = ({
                 {genres.map((genre) => (
                   <option key={genre.id} value={genre.name}>
                     {genre.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
+
+          {/* Sort */}
+          {onSortChange && sortOptions.length > 0 && (
+            <div className="flex items-center gap-2 w-full sm:w-auto">
+              <ArrowUpDown className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-slate-400 flex-shrink-0" />
+              <label className="text-slate-300 text-xs sm:text-sm font-semibold whitespace-nowrap flex-shrink-0">
+                Sort:
+              </label>
+              <select
+                value={sortBy}
+                onChange={(e) => onSortChange(e.target.value)}
+                className="bg-slate-700 text-white px-2 sm:px-3 py-2 sm:py-3 rounded text-xs sm:text-sm hover:bg-slate-600 transition flex-1 sm:flex-none"
+              >
+                {sortOptions.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
                 ))}
               </select>

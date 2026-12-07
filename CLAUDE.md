@@ -90,7 +90,7 @@ App.jsx (smart container — all global state lives here)
 
 ### Auth
 
-Supabase Auth (email + password) — `src/auth/useAuth.js` wraps `supabase.auth` (signIn/signOut; no sign-up in the frontend, accounts come from the Supabase dashboard) and mirrors the session user into state; the session JWT lives in localStorage and is attached by the Supabase client. `LoginModal.jsx` handles the UI and only appears when a write is attempted (`requireAuth` in `app.jsx` queues the pending action and opens it). **Reads are public**: `SELECT` policies on `movies`/`series`/`books` are `USING (TRUE)` (`sql/public-reads.sql`), so the app browses without a session; `INSERT`/`UPDATE`/`DELETE` still require `auth.uid()`. There is no shared token. Note: `sql/migrate-to-auth.sql` must be run once on existing databases (drops the legacy `valid_tokens` system).
+Supabase Auth (email + password) — `src/auth/useAuth.js` wraps `supabase.auth` (signIn/signOut; no sign-up in the frontend, accounts come from the Supabase dashboard) and mirrors the session user into state; the session JWT lives in localStorage and is attached by the Supabase client. `LoginModal.jsx` handles the UI and only appears when a write is attempted (`requireAuth` in `app.jsx` queues the pending action and opens it). **Reads are public**: `SELECT` policies on `movies`/`series`/`books` are `USING (TRUE)` (see section 4 of `SUPABASE_SETUP.sql`), so the app browses without a session; `INSERT`/`UPDATE`/`DELETE` still require `auth.uid()`. There is no shared token.
 
 ### Database schema
 

@@ -1,4 +1,4 @@
-# WatchLog - Movie Tracker
+# Ivan's WatchLog
 
 Web application to manage your movies, series and books library. Track watched/read, pending, and in-progress items with automatic TMDB and Google Books synchronization.
 
@@ -39,7 +39,7 @@ Web application to manage your movies, series and books library. Track watched/r
 
 ### Why does it exist?
 
-**WatchLog** was born from the need to have a single centralized place to manage all your entertainment content. Tired of using third-party applications or CSVs to record what movies you watched.
+**Ivan's WatchLog** was born from the need to have a single centralized place to manage all your entertainment content. Tired of using third-party applications or CSVs to record what movies you watched.
 
 **Future vision:** Expand beyond movies to include TV series and books. A unified space where you **own your data** and can access it from any device, anytime.
 
@@ -163,6 +163,7 @@ Browsing works **without signing in**:
 - 📚 Search books by title, author or ISBN
 - 🎭 Filter by status (Pending, Watched, Favorite, Watching)
 - ⭐ Filter by minimum rating
+- ↕️ Sort by last update, title, year or rating (plus author for books)
 
 ### Manage Content
 These actions open the sign-in dialog first:

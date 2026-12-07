@@ -40,7 +40,7 @@ export const useAuth = () => {
   const login = async (email, password) => {
     try {
       if (!email || !password) {
-        throw new Error('Email y contraseña son obligatorios');
+        throw new Error('Email and password are required');
       }
       const { error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
@@ -59,7 +59,7 @@ export const useAuth = () => {
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
     } catch (error) {
-      alert('Error al cerrar sesión: ' + error.message);
+      alert('Error signing out: ' + error.message);
     }
   };
 

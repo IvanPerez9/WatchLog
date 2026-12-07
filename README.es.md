@@ -1,4 +1,4 @@
-# WatchLog - Movie Tracker
+# Ivan's WatchLog
 
 Aplicación web para gestionar tu biblioteca de películas, series y libros. Trackea elementos vistos/leídos, pendientes y en proceso con sincronización automática con TMDB y Google Books.
 
@@ -35,7 +35,7 @@ Aplicación web para gestionar tu biblioteca de películas, series y libros. Tra
 
 ### ¿Por qué existe?
 
-**WatchLog** nace de la necesidad de tener un único lugar centralizado para gestionar todo tu contenido de entretenimiento. Cansado de usar una aplicación de terceros o un CSV para registrar qué películas viste.
+**Ivan's WatchLog** nace de la necesidad de tener un único lugar centralizado para gestionar todo tu contenido de entretenimiento. Cansado de usar una aplicación de terceros o un CSV para registrar qué películas viste.
 
 **Visión futura:** Expandir más allá de películas para incluir series y libros. Un espacio unificado donde eres **dueño de tus datos** y puedes acceder desde cualquier dispositivo, en cualquier momento.
 
@@ -159,6 +159,7 @@ Navegar **no requiere iniciar sesión**:
 - 📚 Busca libros por título, autor o ISBN
 - 🎭 Filtra por estado (Pendiente, Vista, Favorita, Viendo)
 - ⭐ Filtra por rating mínimo
+- ↕️ Ordena por última actualización, título, año o rating (y autor en libros)
 
 ### Gestionar Contenido
 Estas acciones abren primero el diálogo de inicio de sesión:

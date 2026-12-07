@@ -37,7 +37,7 @@ const LoginModal = ({ show, onSignIn, onClose }) => {
     <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-3">
       <div className="bg-slate-800 rounded-lg p-4 sm:p-6 md:p-8 w-full max-w-md">
         <div className="flex justify-between items-start sm:items-center mb-4 sm:mb-6 gap-4">
-          <h2 className="text-lg sm:text-xl font-semibold text-white">Sign in to WatchLog</h2>
+          <h2 className="text-lg sm:text-xl font-semibold text-white">Sign in to Ivan's WatchLog</h2>
           <button
             onClick={onClose}
             className="text-slate-400 hover:text-white transition flex-shrink-0"
@@ -85,7 +85,7 @@ const LoginModal = ({ show, onSignIn, onClose }) => {
         </div>
 
         <p className="text-slate-400 text-xs mt-3 sm:mt-4 text-center">
-          Tu sesión se guarda de forma segura en este dispositivo
+          Your session is stored securely on this device
         </p>
       </div>
     </div>

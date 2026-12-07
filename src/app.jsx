@@ -4,7 +4,7 @@
  * Similar a un @Controller o clase Main en Spring
  */
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { Film, Tv, BookOpen, X } from 'lucide-react';
 import { moviesApi, seriesApi, booksApi, statusesApi } from './api/supabase.js';
 import { googleBooksApi } from './api/googlebooks.js';
@@ -19,6 +19,7 @@ import Export from './components/shared/Export.jsx';
 import LoginModal from './components/auth/LoginModal.jsx';
 import { useAuth } from './auth/useAuth.js';
 import { BUTTON_STYLES } from './styles/buttonStyles.js';
+import { SORT_OPTIONS, DEFAULT_SORT, applySort } from './utils/sortUtils.js';
 import LoadingSpinner from './components/common/LoadingSpinner.jsx';
 
 const App = () => {
@@ -88,13 +89,48 @@ const App = () => {
   const [allBooks, setAllBooks] = useState([]);
   const [totalBooks, setTotalBooks] = useState(0);
 
+  // Orden de la lista: una preferencia por pestaña, persistida en localStorage
+  const [sorts, setSorts] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('watchlog_sorts')) || {};
+    } catch {
+      return {};
+    }
+  });
+  const sortBy = sorts[viewMode] || DEFAULT_SORT;
+
+  const handleSortChange = (value) => {
+    setSorts((prev) => {
+      const next = { ...prev, [viewMode]: value };
+      localStorage.setItem('watchlog_sorts', JSON.stringify(next));
+      return next;
+    });
+    setCurrentPage(0);
+  };
+
+  // La biblioteca entera se carga de golpe y se filtra/pagina en el
+  // navegador, así que basta con ordenar aquí: el .filter() de más abajo
+  // conserva el orden y por lo tanto también lo tendrán Export y Stats.
+  const sortedMovies = useMemo(
+    () => applySort(allMovies, sorts.movies || DEFAULT_SORT),
+    [allMovies, sorts.movies]
+  );
+  const sortedSeries = useMemo(
+    () => applySort(allSeries, sorts.series || DEFAULT_SORT),
+    [allSeries, sorts.series]
+  );
+  const sortedBooks = useMemo(
+    () => applySort(allBooks, sorts.books || DEFAULT_SORT),
+    [allBooks, sorts.books]
+  );
+
   /**
    * Cargar datos iniciales
    * Lectura abierta: las políticas RLS permiten SELECT sin sesión,
    * así que la app se puede navegar sin loguearse.
    * Se vuelve a cargar al cambiar de sesión por robustez: si la carga
-   * anónima falló (o todavía no está aplicado sql/public-reads.sql),
-   * entrar de nuevo reintenta la petición.
+   * anónima falló (o todavía no están aplicadas las políticas de lectura
+   * pública de SUPABASE_SETUP.sql), entrar de nuevo reintenta la petición.
    */
   useEffect(() => {
     loadInitialData();
@@ -104,6 +140,12 @@ const App = () => {
   useEffect(() => {
     localStorage.setItem('watchlog_viewMode', viewMode);
     setCurrentPage(0);
+  }, [viewMode]);
+
+  // Título de la pestaña: sigue la pestaña activa (Movies · Ivan's WatchLog)
+  useEffect(() => {
+    const label = { movies: 'Movies', series: 'Series', books: 'Books' }[viewMode] || 'WatchLog';
+    document.title = `${label} · Ivan's WatchLog`;
   }, [viewMode]);
 
   // Guardar filtros en localStorage cuando cambian
@@ -1100,7 +1142,7 @@ const App = () => {
   /**
    * Filtrar series según búsqueda, rating y género
    */
-  const searchedSeries = allSeries.filter((serie) => {
+  const searchedSeries = sortedSeries.filter((serie) => {
     const title = serie.title || '';
     const year = serie.year;
     const searchLower = debouncedSearchTerm.toLowerCase().trim();
@@ -1136,7 +1178,7 @@ const App = () => {
    * Busca por título, año o director
    * Aplica paginación después de filtrar
    */
-  const searchedMovies = allMovies.filter((movie) => {
+  const searchedMovies = sortedMovies.filter((movie) => {
     const title = movie.title || '';
     const year = movie.year;
     const director = movie.director || '';
@@ -1191,7 +1233,7 @@ const App = () => {
   const searchSeriesTotalPages = Math.ceil(searchedSeries.length / pageSize);
 
   // Filtrar libros según búsqueda, rating y status
-  const searchedBooks = allBooks.filter((book) => {
+  const searchedBooks = sortedBooks.filter((book) => {
     const title = book.title || '';
     const author = book.author || '';
     const isbn = book.isbn || '';
@@ -1239,6 +1281,13 @@ const App = () => {
     setMinRating(0);
     setSelectedGenre(null);
     setSearchTerm('');
+    setSorts((prev) => {
+      if (!prev[viewMode]) return prev;
+      const next = { ...prev };
+      delete next[viewMode];
+      localStorage.setItem('watchlog_sorts', JSON.stringify(next));
+      return next;
+    });
     setCurrentPage(0);
   };
 
@@ -1260,7 +1309,7 @@ const App = () => {
               title="Click to reset filters"
             >
               <Film className="w-8 sm:w-10 h-8 sm:h-10 text-purple-400 group-hover:scale-110 transition flex-shrink-0" />
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white">WatchLog</h1>
+              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white">Ivan's WatchLog</h1>
             </button>
 
             {/* View Mode Toggle */}
@@ -1336,7 +1385,7 @@ const App = () => {
             <button
               onClick={() => setShowExportModal(true)}
               className={`px-3 py-2 sm:px-4 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition text-xs sm:text-sm font-semibold flex-1 sm:flex-none whitespace-nowrap`}
-              title={`Exporta tu ${viewMode === 'movies' ? 'librería de películas' : viewMode === 'series' ? 'librería de series' : 'librería de libros'}`}
+              title={`Export your ${viewMode === 'movies' ? 'movie library' : viewMode === 'series' ? 'series library' : 'book library'}`}
             >
               💾 Export
             </button>
@@ -1384,13 +1433,16 @@ const App = () => {
             }}
             genres={genres}
             viewMode={viewMode}
+            sortBy={sortBy}
+            onSortChange={handleSortChange}
+            sortOptions={SORT_OPTIONS[viewMode] || SORT_OPTIONS.movies}
           />
         </div>
 
         {/* Estadísticas */}
         <div className="mb-4 sm:mb-6">
           <Stats
-            movies={viewMode === 'movies' ? allMovies : viewMode === 'series' ? allSeries : allBooks}
+            movies={viewMode === 'movies' ? sortedMovies : viewMode === 'series' ? sortedSeries : sortedBooks}
             statuses={
               viewMode === 'movies'
                 ? statuses.filter(s => s.description !== 'Watching')
@@ -1550,7 +1602,7 @@ const App = () => {
       {/* Export Modal */}
       {showExportModal && (
         <Export
-          movies={viewMode === 'movies' ? allMovies : viewMode === 'series' ? allSeries : allBooks}
+          movies={viewMode === 'movies' ? sortedMovies : viewMode === 'series' ? sortedSeries : sortedBooks}
           onClose={() => setShowExportModal(false)}
           viewMode={viewMode}
         />
