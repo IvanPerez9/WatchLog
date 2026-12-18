@@ -7,7 +7,7 @@ import React from 'react';
 
 export const PosterImage = ({ posterPath, title, emoji = '🎬' }) => {
   const posterUrl = posterPath
-    ? `https://image.tmdb.org/t/p/w300${posterPath}`
+    ? (/^https?:\/\//.test(posterPath) ? posterPath : `https://image.tmdb.org/t/p/w300${posterPath}`)
     : `https://placehold.co/300x450/e5e7eb/6b7280?text=No+Poster`;
 
   return (

@@ -9,7 +9,7 @@ import { StarRating } from '../common/StarRating.jsx';
  * Similar to MovieCard but with series-specific information
  * (total_seasons, current_season)
  */
-export const SeriesCard = ({ series, statuses, onDelete, onUpdate, onStatusChange, onRatingChange }) => {
+export const SeriesCard = ({ series, statuses, onDelete, onUpdate, onStatusChange, onRatingChange, priority = false }) => {
   const [isEditing, setIsEditing] = useState(false);
   const [hoverRating, setHoverRating] = useState(0);
   const [editedData, setEditedData] = useState({
@@ -20,7 +20,7 @@ export const SeriesCard = ({ series, statuses, onDelete, onUpdate, onStatusChang
   const pendingStatus = statuses?.find(s => s.description === 'Pending');
   const isPending = series.status_id === pendingStatus?.id;
   const posterUrl = series.poster_path 
-    ? `https://image.tmdb.org/t/p/w300${series.poster_path}`
+    ? (/^https?:\/\//.test(series.poster_path) ? series.poster_path : `https://image.tmdb.org/t/p/w300${series.poster_path}`)
     : 'https://placehold.co/300x450/e5e7eb/6b7280?text=No+Poster';
 
   const genres = Array.isArray(series.genres) 
@@ -79,9 +79,12 @@ export const SeriesCard = ({ series, statuses, onDelete, onUpdate, onStatusChang
     <div className="bg-slate-800 rounded-lg overflow-visible group hover:ring-2 hover:ring-purple-500 transition relative">
       {/* Poster */}
       <div className="aspect-[2/3] bg-slate-700 relative">
-        <img 
+        <img
           src={posterUrl}
           alt={series.title}
+          loading={priority ? 'eager' : 'lazy'}
+          fetchPriority={priority ? 'high' : 'auto'}
+          decoding="async"
           className="w-full h-full object-cover"
           onError={(e) => {
             e.target.style.display = 'none';
@@ -112,11 +115,11 @@ export const SeriesCard = ({ series, statuses, onDelete, onUpdate, onStatusChang
       {/* Content */}
       <div className="p-2 sm:p-3">
         {/* Title & Year */}
-        <h3 className="text-white font-semibold text-xs sm:text-sm mb-0.5 sm:mb-1 truncate" title={series.title}>{series.title}</h3>
+        <h2 className="text-white font-semibold text-xs sm:text-sm mb-0.5 sm:mb-1 truncate" title={series.title}>{series.title}</h2>
         <p className="text-xs text-slate-400 mb-1 sm:mb-2">{series.year || 'N/A'}</p>
 
         {/* Updated time */}
-        <p className="text-slate-500 text-xs mb-1 sm:mb-2">Updated {getRelativeTime(series.updated_at)}</p>
+        <p className="text-slate-400 text-xs mb-1 sm:mb-2">Updated {getRelativeTime(series.updated_at)}</p>
 
         {/* Rating Stars - Interactive */}
         <div className="mb-1.5 sm:mb-2 pb-1.5 sm:pb-2 border-b border-slate-700 min-h-[2.5rem] sm:min-h-[3rem]">
@@ -181,7 +184,7 @@ export const SeriesCard = ({ series, statuses, onDelete, onUpdate, onStatusChang
                   }
                 }}
                 disabled={editedData.current_season >= series.total_seasons}
-                className="px-1.5 sm:px-2 py-0.5 sm:py-1 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-800 disabled:opacity-50 text-white rounded text-xs font-bold transition"
+                className="px-1.5 sm:px-2 py-0.5 sm:py-1 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-800 disabled:opacity-50 text-white rounded text-xs font-bold transition"
               >
                 +
               </button>
@@ -195,6 +198,7 @@ export const SeriesCard = ({ series, statuses, onDelete, onUpdate, onStatusChang
           <select
             value={series.status_id}
             onChange={(e) => onStatusChange(series.id, parseInt(e.target.value))}
+            aria-label={`Status for ${series.title}`}
             className="w-full bg-slate-700 text-white text-xs px-1.5 sm:px-2 py-1 sm:py-1.5 rounded cursor-pointer hover:bg-slate-600 transition"
           >
             {statuses?.map((status) => (

@@ -16,7 +16,7 @@ import { getRatingText } from '../../utils/ratingUtils.js';
 import { getRelativeTime } from '../../utils/dateUtils.js';
 import { StarRating } from '../common/StarRating.jsx';
 
-const MovieCard = ({ movie, statuses, onStatusChange, onDelete, onRatingChange }) => {
+const MovieCard = ({ movie, statuses, onStatusChange, onDelete, onRatingChange, priority = false }) => {
   const posterUrl = tmdbApi.getPosterUrl(movie.poster_path);
   const [hoverRating, setHoverRating] = React.useState(0);
   const rating = movie.rating || 0;
@@ -62,6 +62,9 @@ const MovieCard = ({ movie, statuses, onStatusChange, onDelete, onRatingChange }
           <img
             src={posterUrl}
             alt={movie.title}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : 'auto'}
+            decoding="async"
             className="w-full h-full object-cover"
             onError={(e) => {
               // Si la imagen falla, mostrar placeholder
@@ -93,19 +96,19 @@ const MovieCard = ({ movie, statuses, onStatusChange, onDelete, onRatingChange }
 
       {/* Info */}
       <div className="p-2 sm:p-3">
-        <h3 
-          className="text-white font-semibold text-xs sm:text-sm mb-0.5 sm:mb-1 truncate" 
+        <h2
+          className="text-white font-semibold text-xs sm:text-sm mb-0.5 sm:mb-1 truncate"
           title={movie.title}
         >
           {movie.title}
-        </h3>
+        </h2>
 
         {movie.year && (
           <div className="text-slate-400 text-xs mb-1 sm:mb-2">{movie.year}</div>
         )}
 
         {/* Updated time */}
-        <p className="text-slate-500 text-xs mb-1 sm:mb-2">Updated {getRelativeTime(movie.updated_at)}</p>
+        <p className="text-slate-400 text-xs mb-1 sm:mb-2">Updated {getRelativeTime(movie.updated_at)}</p>
 
         {/* Rating with stars */}
         <div className="mb-1.5 sm:mb-2 pb-1.5 sm:pb-2 border-b border-slate-700 min-h-[2.5rem] sm:min-h-[3rem]">
@@ -125,6 +128,7 @@ const MovieCard = ({ movie, statuses, onStatusChange, onDelete, onRatingChange }
         <select
           value={movie.status_id}
           onChange={(e) => onStatusChange(movie.id, parseInt(e.target.value))}
+          aria-label={`Status for ${movie.title}`}
           className="w-full bg-slate-700 text-white text-xs px-1.5 sm:px-2 py-1 sm:py-1.5 rounded cursor-pointer hover:bg-slate-600 transition"
         >
           {statuses.map((status) => (

@@ -16,7 +16,7 @@ import { Trash2 } from 'lucide-react';
 import { getRelativeTime } from '../../utils/dateUtils.js';
 import { StarRating } from '../common/StarRating.jsx';
 
-const BookCard = ({ book, bookStatuses, onStatusChange, onDelete, onRatingChange }) => {
+const BookCard = ({ book, bookStatuses, onStatusChange, onDelete, onRatingChange, priority = false }) => {
   const [hoverRating, setHoverRating] = React.useState(0);
   const rating = book.rating || 0;
 
@@ -61,6 +61,9 @@ const BookCard = ({ book, bookStatuses, onStatusChange, onDelete, onRatingChange
           <img
             src={coverUrl}
             alt={book.title}
+            loading={priority ? 'eager' : 'lazy'}
+            fetchPriority={priority ? 'high' : 'auto'}
+            decoding="async"
             className="w-full h-full object-cover"
             onError={(e) => {
               e.target.style.display = 'none';
@@ -91,12 +94,12 @@ const BookCard = ({ book, bookStatuses, onStatusChange, onDelete, onRatingChange
 
       {/* Info */}
       <div className="p-2 sm:p-3">
-        <h3
+        <h2
           className="text-white font-semibold text-xs sm:text-sm mb-0.5 truncate"
           title={book.title}
         >
           {book.title}
-        </h3>
+        </h2>
 
         {book.author && (
           <p className="text-slate-400 text-xs mb-0.5 truncate" title={book.author}>
@@ -104,13 +107,13 @@ const BookCard = ({ book, bookStatuses, onStatusChange, onDelete, onRatingChange
           </p>
         )}
 
-        <div className="text-slate-500 text-xs mb-1 flex gap-2">
+        <div className="text-slate-400 text-xs mb-1 flex gap-2">
           {book.year && <span>{book.year}</span>}
           {pages && <span>· {pages}p.</span>}
         </div>
 
         {/* Updated time */}
-        <p className="text-slate-500 text-xs mb-1 sm:mb-2">
+        <p className="text-slate-400 text-xs mb-1 sm:mb-2">
           Updated {getRelativeTime(book.updated_at)}
         </p>
 
@@ -132,6 +135,7 @@ const BookCard = ({ book, bookStatuses, onStatusChange, onDelete, onRatingChange
         <select
           value={book.status_id}
           onChange={(e) => onStatusChange(book.id, parseInt(e.target.value))}
+          aria-label={`Status for ${book.title}`}
           className="w-full bg-slate-700 text-white text-xs px-1.5 sm:px-2 py-1 sm:py-1.5 rounded cursor-pointer hover:bg-slate-600 transition"
         >
           {bookStatuses?.map((status) => (

@@ -16,9 +16,12 @@
 
   <!-- Favicon -->
   <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-  
-  <!-- Tailwind CSS desde CDN (como incluir Bootstrap) -->
-  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Preconnect to critical origins -->
+  <link rel="preconnect" href="%VITE_SUPABASE_URL%" crossorigin>
+  <link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
+  <link rel="preconnect" href="https://image.tmdb.org">
+  <link rel="dns-prefetch" href="https://image.tmdb.org">
   
   <!-- Custom styles for mobile optimization -->
   <style>

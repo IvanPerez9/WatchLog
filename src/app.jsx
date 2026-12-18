@@ -1294,7 +1294,7 @@ const App = () => {
   // Render de la UI - Siempre mostrar la app (sin pantalla de login al inicio)
   return (
     <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
-      <div className="container mx-auto px-3 py-4 sm:px-4 sm:py-6 md:px-4 md:py-8 max-w-7xl">
+      <main className="container mx-auto px-3 py-4 sm:px-4 sm:py-6 md:px-4 md:py-8 max-w-7xl">
         {/* Header */}
         <div className="flex flex-col gap-4 mb-6 sm:mb-8">
           {/* Title and Logo */}
@@ -1321,7 +1321,7 @@ const App = () => {
                 }}
                 className={`px-2 sm:px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm font-semibold flex items-center gap-1 transition whitespace-nowrap ${
                   viewMode === 'movies'
-                    ? 'bg-purple-500 text-white'
+                    ? 'bg-purple-600 text-white'
                     : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                 }`}
               >
@@ -1334,7 +1334,7 @@ const App = () => {
                 }}
                 className={`px-2 sm:px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm font-semibold flex items-center gap-1 transition whitespace-nowrap ${
                   viewMode === 'series'
-                    ? 'bg-purple-500 text-white'
+                    ? 'bg-purple-600 text-white'
                     : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                 }`}
               >
@@ -1347,7 +1347,7 @@ const App = () => {
                 }}
                 className={`px-2 sm:px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm font-semibold flex items-center gap-1 transition whitespace-nowrap ${
                   viewMode === 'books'
-                    ? 'bg-purple-500 text-white'
+                    ? 'bg-purple-600 text-white'
                     : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                 }`}
               >
@@ -1479,7 +1479,7 @@ const App = () => {
         ) : (
           <>
             <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3 md:gap-4">
-              {displayList.map((item) => (
+              {displayList.map((item, index) => (
                 <div key={`${viewMode}-${item.id}`}>
                   {viewMode === 'movies' ? (
                     <MovieCard
@@ -1488,6 +1488,7 @@ const App = () => {
                       onStatusChange={handleStatusChange}
                       onDelete={handleDelete}
                       onRatingChange={handleRatingChange}
+                      priority={index === 0}
                     />
                   ) : viewMode === 'series' ? (
                     <SeriesCard
@@ -1497,6 +1498,7 @@ const App = () => {
                       onDelete={handleSeriesDelete}
                       onUpdate={handleSeriesUpdate}
                       onRatingChange={handleSeriesRatingChange}
+                      priority={index === 0}
                     />
                   ) : (
                     <BookCard
@@ -1505,6 +1507,7 @@ const App = () => {
                       onStatusChange={handleBookStatusChange}
                       onDelete={handleDeleteBook}
                       onRatingChange={handleBookRatingChange}
+                      priority={index === 0}
                     />
                   )}
                 </div>
@@ -1535,7 +1538,7 @@ const App = () => {
             </div>
           </>
         )}
-      </div>
+      </main>
 
       {/* Modal de Login (Supabase Auth)
           Solo se abre cuando se intenta una acción de escritura (requireAuth);

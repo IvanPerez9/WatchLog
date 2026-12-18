@@ -65,7 +65,7 @@ const Filters = ({
           </div>
           {/* Search hints */}
           <div className="flex items-center gap-1.5 flex-wrap px-1">
-            <span className="text-slate-500 text-xs">Search by:</span>
+            <span className="text-slate-400 text-xs">Search by:</span>
             {hints.map((hint, i) => (
               <span
                 key={i}
@@ -90,6 +90,7 @@ const Filters = ({
               <select
                 value={minRating}
                 onChange={(e) => onMinRatingChange(Number(e.target.value))}
+                aria-label="Minimum rating"
                 className="bg-slate-700 text-white px-2 sm:px-3 py-2 sm:py-3 rounded text-xs sm:text-sm hover:bg-slate-600 transition flex-1 sm:flex-none"
               >
                 <option value={0}>All</option>
@@ -117,6 +118,7 @@ const Filters = ({
               <select
                 value={selectedGenre || ''}
                 onChange={(e) => onGenreChange(e.target.value || null)}
+                aria-label="Filter by genre"
                 className="bg-slate-700 text-white px-2 sm:px-3 py-2 sm:py-3 rounded text-xs sm:text-sm hover:bg-slate-600 transition flex-1 sm:flex-none"
               >
                 <option value="">All</option>
@@ -139,6 +141,7 @@ const Filters = ({
               <select
                 value={sortBy}
                 onChange={(e) => onSortChange(e.target.value)}
+                aria-label="Sort by"
                 className="bg-slate-700 text-white px-2 sm:px-3 py-2 sm:py-3 rounded text-xs sm:text-sm hover:bg-slate-600 transition flex-1 sm:flex-none"
               >
                 {sortOptions.map((option) => (
