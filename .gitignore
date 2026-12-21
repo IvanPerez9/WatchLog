@@ -33,6 +33,12 @@ lerna-debug.log*
 *.sln
 *.sw?
 
+# En backup/ solo se suben los backups generados por backup-database.yml
+# (watchlog-AAAA-MM-DD-<tipo>.json, sin datos personales); el resto de
+# archivos que pongas en backup/ se queda fuera del repo
+backup/*
+!backup/watchlog-*.json
+
 # Local tooling artifacts
 .claude/
 .playwright/

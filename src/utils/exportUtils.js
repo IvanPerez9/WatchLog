@@ -44,7 +44,6 @@ export const exportToCSV = (movies) => {
   const csv = generateCSV(movies);
   
   if (!csv) {
-    alert('No data to export');
     return;
   }
 
@@ -92,7 +91,6 @@ const generateJSON = (movies) => {
  */
 export const exportToJSON = (movies) => {
   if (!movies || movies.length === 0) {
-    alert('No data to export');
     return;
   }
 

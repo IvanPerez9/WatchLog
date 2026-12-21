@@ -1,8 +1,8 @@
 {
   "name": "watchlog",
-  "version": "1.0.0",
+  "version": "2.1.0",
   "type": "module",
-  "description": "Movie tracking application",
+  "description": "Ivan's WatchLog - movies, TV series and book tracker",
   "scripts": {
     "dev": "vite",
     "build": "vite build",
@@ -27,6 +27,9 @@
   },
   "devDependencies": {
     "@vitejs/plugin-react": "^5.1.2",
+    "autoprefixer": "^10.7.1",
+    "postcss": "^8.5.35",
+    "tailwindcss": "^3.4.17",
     "vite": "^7.3.0"
   }
 }

@@ -234,10 +234,7 @@ export const tmdbApi = {
         ? details.genres.map((g) => g.name)
         : [];
 
-      // Construir URL completa del poster si existe
-      const posterPath = details.poster_path 
-        ? `https://image.tmdb.org/t/p/w500${details.poster_path}` 
-        : null;
+      const posterPath = details.poster_path || null;
 
       return {
         year: details.release_date ? new Date(details.release_date).getFullYear() : null,
@@ -259,7 +256,9 @@ export const tmdbApi = {
    * @returns {string|null} - URL completa o null
    */
   getPosterUrl: (posterPath) => {
-    return posterPath ? `${config.tmdb.imageBaseUrl}${posterPath}` : null;
+    if (!posterPath) return null;
+    if (/^https?:\/\//.test(posterPath)) return posterPath;
+    return `${config.tmdb.imageBaseUrl}${posterPath}`;
   },
 
   /**
@@ -333,10 +332,7 @@ export const tmdbApi = {
         ? details.genres.map((g) => g.name)
         : [];
 
-      // Construir URL completa del poster si existe
-      const posterPath = details.poster_path 
-        ? `https://image.tmdb.org/t/p/w500${details.poster_path}` 
-        : null;
+      const posterPath = details.poster_path || null;
 
       return {
         year: details.first_air_date ? new Date(details.first_air_date).getFullYear() : null,

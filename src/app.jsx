@@ -4,12 +4,11 @@
  * Similar a un @Controller o clase Main en Spring
  */
 
-import React, { useState, useEffect, useRef } from 'react';
-import { Film, Tv, BookOpen, X } from 'lucide-react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import { Film, Tv, BookOpen, Plus, Download, Sparkles, LogOut, SearchX, Loader2 } from 'lucide-react';
 import { moviesApi, seriesApi, booksApi, statusesApi } from './api/supabase.js';
 import { googleBooksApi } from './api/googlebooks.js';
 import { tmdbApi } from './api/tmdb.js';
-import config from './config.js';
 import MovieCard from './components/movies/MovieCard.jsx';
 import { SeriesCard } from './components/series/SeriesCard.jsx';
 import BookCard from './components/books/BookCard.jsx';
@@ -20,7 +19,18 @@ import Export from './components/shared/Export.jsx';
 import LoginModal from './components/auth/LoginModal.jsx';
 import { useAuth } from './auth/useAuth.js';
 import { BUTTON_STYLES } from './styles/buttonStyles.js';
-import LoadingSpinner from './components/common/LoadingSpinner.jsx';
+import { SORT_OPTIONS, DEFAULT_SORT, applySort } from './utils/sortUtils.js';
+import { GridSkeleton } from './components/common/Skeleton.jsx';
+import EmptyState from './components/common/EmptyState.jsx';
+import ErrorBanner from './components/common/ErrorBanner.jsx';
+import Modal from './components/common/Modal.jsx';
+import ToastStack from './components/common/ToastStack.jsx';
+
+const VIEW_TABS = [
+  { id: 'movies', label: 'Movies', icon: Film, singular: 'movie' },
+  { id: 'series', label: 'Series', icon: Tv, singular: 'series' },
+  { id: 'books', label: 'Books', icon: BookOpen, singular: 'book' },
+];
 
 const App = () => {
   // Get current page from URL params
@@ -32,6 +42,9 @@ const App = () => {
   const [allMovies, setAllMovies] = useState([]);  // All movies (for search and stats)
   const [statuses, setStatuses] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+  const [loginError, setLoginError] = useState(null);
+  const [toasts, setToasts] = useState([]);
   const [searchTerm, setSearchTerm] = useState('');
   const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [filterStatus, setFilterStatus] = useState(() => {
@@ -54,9 +67,8 @@ const App = () => {
     window.history.replaceState({}, '', url);
   };
 
-  // Auth
+  // Auth (Supabase Auth: email + contraseña, sin secretos en el JS)
   const { user, login, logout } = useAuth();
-  const [token, setToken] = useState('');
   const [showLoginModal, setShowLoginModal] = useState(false);
   const [showAddMovieModal, setShowAddMovieModal] = useState(false);
   const [showExportModal, setShowExportModal] = useState(false);
@@ -66,6 +78,18 @@ const App = () => {
   const [tmdbFillStatus, setTMDBFillStatus] = useState('');
   const [fillingIsbn, setFillingIsbn] = useState(false);
   const [isbnFillStatus, setIsbnFillStatus] = useState('');
+
+  const notify = useCallback((message, type = 'success') => {
+    const id = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    setToasts((prev) => [...prev, { id, message, type }]);
+    setTimeout(() => {
+      setToasts((prev) => prev.filter((t) => t.id !== id));
+    }, 4500);
+  }, []);
+
+  const dismissToast = useCallback((id) => {
+    setToasts((prev) => prev.filter((t) => t.id !== id));
+  }, []);
   
   // Genre filter
   const [genres, setGenres] = useState([]);
@@ -90,17 +114,63 @@ const App = () => {
   const [allBooks, setAllBooks] = useState([]);
   const [totalBooks, setTotalBooks] = useState(0);
 
+  // Orden de la lista: una preferencia por pestaña, persistida en localStorage
+  const [sorts, setSorts] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem('watchlog_sorts')) || {};
+    } catch {
+      return {};
+    }
+  });
+  const sortBy = sorts[viewMode] || DEFAULT_SORT;
+
+  const handleSortChange = (value) => {
+    setSorts((prev) => {
+      const next = { ...prev, [viewMode]: value };
+      localStorage.setItem('watchlog_sorts', JSON.stringify(next));
+      return next;
+    });
+    setCurrentPage(0);
+  };
+
+  // La biblioteca entera se carga de golpe y se filtra/pagina en el
+  // navegador, así que basta con ordenar aquí: el .filter() de más abajo
+  // conserva el orden y por lo tanto también lo tendrán Export y Stats.
+  const sortedMovies = useMemo(
+    () => applySort(allMovies, sorts.movies || DEFAULT_SORT),
+    [allMovies, sorts.movies]
+  );
+  const sortedSeries = useMemo(
+    () => applySort(allSeries, sorts.series || DEFAULT_SORT),
+    [allSeries, sorts.series]
+  );
+  const sortedBooks = useMemo(
+    () => applySort(allBooks, sorts.books || DEFAULT_SORT),
+    [allBooks, sorts.books]
+  );
+
   /**
-   * useEffect se ejecuta cuando el componente se monta o cuando cambian las dependencias
+   * Cargar datos iniciales
+   * Lectura abierta: las políticas RLS permiten SELECT sin sesión,
+   * así que la app se puede navegar sin loguearse.
+   * Se vuelve a cargar al cambiar de sesión por robustez: si la carga
+   * anónima falló (o todavía no están aplicadas las políticas de lectura
+   * pública de SUPABASE_SETUP.sql), entrar de nuevo reintenta la petición.
    */
   useEffect(() => {
     loadInitialData();
-  }, []);
+  }, [user?.id]);
 
   // Guardar viewMode en localStorage cuando cambia
   useEffect(() => {
     localStorage.setItem('watchlog_viewMode', viewMode);
     setCurrentPage(0);
+  }, [viewMode]);
+
+  // Título de la pestaña: sigue la pestaña activa (Movies · Ivan's WatchLog)
+  useEffect(() => {
+    const label = { movies: 'Movies', series: 'Series', books: 'Books' }[viewMode] || 'WatchLog';
+    document.title = `${label} · Ivan's WatchLog`;
   }, [viewMode]);
 
   // Guardar filtros en localStorage cuando cambian
@@ -154,6 +224,7 @@ const App = () => {
       await loadSeriesTotalCount(statusId);
     } catch (error) {
       console.error('Error loading series:', error);
+      setLoadError('We could not load your series. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -169,6 +240,7 @@ const App = () => {
       setAllSeries(data || []);
     } catch (error) {
       console.error('Error loading all series:', error);
+      setLoadError('We could not load your series. Check your connection and try again.');
     }
   };
 
@@ -199,6 +271,7 @@ const App = () => {
       await loadBooksTotalCount(statusId);
     } catch (error) {
       console.error('Error loading books:', error);
+      setLoadError('We could not load your books. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -213,6 +286,7 @@ const App = () => {
       setAllBooks(data || []);
     } catch (error) {
       console.error('Error loading all books:', error);
+      setLoadError('We could not load your books. Check your connection and try again.');
     }
   };
 
@@ -233,24 +307,25 @@ const App = () => {
    * Cargar datos iniciales (estados, géneros y películas/series)
    */
   const loadInitialData = async () => {
+    setLoadError(null);
     try {
       setLoading(true);
       await loadStatuses();
       await loadGenres();
-      
+
       if (viewMode === 'movies') {
         await loadMovies();
-        loadAllMovies();
+        await loadAllMovies();
       } else if (viewMode === 'series') {
         await loadSeries();
-        loadAllSeries();
+        await loadAllSeries();
       } else {
         await loadBooks();
-        loadAllBooks();
+        await loadAllBooks();
       }
     } catch (error) {
       console.error('Error loading initial data:', error);
-      alert('Error loading data. Check the console.');
+      setLoadError('We could not load your library. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -265,31 +340,39 @@ const App = () => {
   };
 
   /**
-   * Manejar login con Access Token desde el modal
+   * Manejar login con Supabase Auth desde el modal
+   * (solo login: el registro se hace desde el dashboard de Supabase)
+   * @param {string} email
+   * @param {string} password
    */
-  const handleLoginModal = async () => {
-    // Validar que el token coincida con el token válido
-    if (token === config.auth.validToken) {
-      setShowLoginModal(false);
-      setToken('');
-      login(token);
-      // Ejecutar la acción pendiente si existe
-      if (pendingAction) {
-        setTimeout(() => {
-          pendingAction();
-          setPendingAction(null);
-        }, 50);
-      }
-      // Abrir modal de Add Movie si fue el trigger
-      if (shouldOpenAddMovieAfterLogin) {
-        setTimeout(() => {
-          setShowAddMovieModal(true);
-          setShouldOpenAddMovieAfterLogin(false);
-        }, 50);
-      }
-    } else {
-      alert('❌ Invalid Token');
+  const handleLoginModal = async (email, password) => {
+    setLoginError(null);
+    const error = await login(email, password);
+    if (error) {
+      setLoginError(error.message || 'Could not sign in. Please try again.');
+      return;
     }
+
+    setShowLoginModal(false);
+    // Ejecutar la acción pendiente si existe
+    if (pendingAction) {
+      setTimeout(() => {
+        pendingAction();
+        setPendingAction(null);
+      }, 50);
+    }
+    // Abrir modal de Add Movie si fue el trigger
+    if (shouldOpenAddMovieAfterLogin) {
+      setTimeout(() => {
+        setShowAddMovieModal(true);
+        setShouldOpenAddMovieAfterLogin(false);
+      }, 50);
+    }
+  };
+
+  const handleLogout = async () => {
+    const error = await logout();
+    if (error) notify('Could not sign out. Please try again.', 'error');
   };
 
   /**
@@ -339,6 +422,7 @@ const App = () => {
       await loadTotalCount(statusId);
     } catch (error) {
       console.error('Error loading movies:', error);
+      setLoadError('We could not load your movies. Check your connection and try again.');
     } finally {
       setLoading(false);
     }
@@ -354,6 +438,7 @@ const App = () => {
       setAllMovies(data || []);
     } catch (error) {
       console.error('Error loading all movies:', error);
+      setLoadError('We could not load your movies. Check your connection and try again.');
     }
   };
 
@@ -382,17 +467,18 @@ const App = () => {
       .sort((a, b) => b.id - a.id);
     
     if (moviesWithMissingData.length === 0) {
-      setTMDBFillStatus('✅ All information is complete');
+      setTMDBFillStatus('All information is complete');
       setFillingTMDB(false);
+      notify('All movies already have complete information.');
       return;
     }
 
-    setTMDBFillStatus(`🎬 Found ${moviesWithMissingData.length} incomplete movies. Starting search...`);
+    setTMDBFillStatus(`Found ${moviesWithMissingData.length} incomplete movies. Starting search...`);
 
     let updated = 0;
     for (const movie of moviesWithMissingData) {
       try {
-        setTMDBFillStatus(`⏳ Fetching info: ${movie.title}...`);
+        setTMDBFillStatus(`Fetching info: ${movie.title}...`);
         
         const tmdbData = await tmdbApi.searchMovie(movie.title);
 
@@ -416,24 +502,25 @@ const App = () => {
           }
           
           if (Object.keys(updates).length > 0) {
-            await moviesApi.update(movie.id, updates, user.token);
+            await moviesApi.update(movie.id, updates);
             updated++;
-            setTMDBFillStatus(`✅ ${updated}/${moviesWithMissingData.length} movies updated`);
+            setTMDBFillStatus(`${updated}/${moviesWithMissingData.length} movies updated`);
           }
         } else {
-          setTMDBFillStatus(`⚠️ No info found: ${movie.title}`);
+          setTMDBFillStatus(`No info found: ${movie.title}`);
         }
 
         await new Promise((resolve) => setTimeout(resolve, 500));
       } catch (error) {
         console.error(`Error processing ${movie.title}:`, error);
-        setTMDBFillStatus(`❌ Error on: ${movie.title}`);
+        setTMDBFillStatus(`Error on: ${movie.title}`);
       }
     }
 
-    setTMDBFillStatus(`🎉 Done! ${updated} movies updated`);
+    setTMDBFillStatus(`Done! ${updated} movies updated`);
     await loadAllMovies();
     setFillingTMDB(false);
+    notify(`Metadata updated for ${updated} ${updated === 1 ? 'movie' : 'movies'}.`);
   };
 
   /**
@@ -446,17 +533,18 @@ const App = () => {
     const booksWithoutIsbn = booksToProcess.filter(b => !b.isbn);
 
     if (booksWithoutIsbn.length === 0) {
-      setIsbnFillStatus('✅ All books already have an ISBN');
+      setIsbnFillStatus('All books already have an ISBN');
       setFillingIsbn(false);
+      notify('All books already have an ISBN.');
       return;
     }
 
-    setIsbnFillStatus(`📚 ${booksWithoutIsbn.length} books without ISBN. Starting search...`);
+    setIsbnFillStatus(`${booksWithoutIsbn.length} books without ISBN. Starting search...`);
 
     let updated = 0;
     for (const book of booksWithoutIsbn) {
       try {
-        setIsbnFillStatus(`⏳ Looking up ISBN: ${book.title}...`);
+        setIsbnFillStatus(`Looking up ISBN: ${book.title}...`);
 
         const results = await googleBooksApi.searchByTitle(book.title, 5);
 
@@ -470,23 +558,24 @@ const App = () => {
           ) || results.find(r => r.isbn);
 
         if (match?.isbn) {
-          await booksApi.update(book.id, { isbn: match.isbn }, user.token);
+          await booksApi.update(book.id, { isbn: match.isbn });
           updated++;
-          setIsbnFillStatus(`✅ ${updated}/${booksWithoutIsbn.length} ISBNs updated`);
+          setIsbnFillStatus(`${updated}/${booksWithoutIsbn.length} ISBNs updated`);
         } else {
-          setIsbnFillStatus(`⚠️ No ISBN found: ${book.title}`);
+          setIsbnFillStatus(`No ISBN found: ${book.title}`);
         }
 
         await new Promise(resolve => setTimeout(resolve, 500));
       } catch (error) {
         console.error(`Error processing ${book.title}:`, error);
-        setIsbnFillStatus(`❌ Error on: ${book.title}`);
+        setIsbnFillStatus(`Error on: ${book.title}`);
       }
     }
 
-    setIsbnFillStatus(`🎉 Done! ${updated} ISBNs updated`);
+    setIsbnFillStatus(`Done! ${updated} ISBNs updated`);
     await loadAllBooks();
     setFillingIsbn(false);
+    notify(`ISBNs updated for ${updated} ${updated === 1 ? 'book' : 'books'}.`);
   };
 
   /**
@@ -539,13 +628,14 @@ const App = () => {
         director: tmdbData?.director || null,
         genres: tmdbData?.genres ? JSON.stringify(tmdbData.genres) : null,
         status_id: pendingStatus?.id || 1,
-      }, user.token);
+      });
       
       // Reemplazar película temporal con la real (con ID real)
       setAllMovies((prev) =>
         prev.map((m) => (m.id === tempId ? createdMovie : m))
       );
-      
+      notify(`Added "${title}" to your movies.`);
+
       // Resetear página y búsqueda DESPUÉS de crear
       setCurrentPage(0);
       setSearchTerm('');
@@ -556,7 +646,7 @@ const App = () => {
       }, 500);
     } catch (error) {
       console.error('Error adding movie:', error);
-      alert('Error adding movie');
+      notify('Could not add the movie. Please try again.', 'error');
     }
   };
 
@@ -592,17 +682,17 @@ const App = () => {
       );
       
       // Hacer la petición en background (sin await)
-      moviesApi.update(movieId, { status_id: newStatusId }, user.token)
+      moviesApi.update(movieId, { status_id: newStatusId })
         .catch((error) => {
           console.error('Error updating movie:', error);
           // Revertir cambios si falla
           setAllMovies(oldAllMovies);
           setMovies(oldMovies);
-          alert('Error updating movie. Change reverted.');
+          notify('Could not update the status. Change reverted.', 'error');
         });
     } catch (error) {
       console.error('Error updating movie:', error);
-      alert('Error updating movie');
+      notify('Could not update the status.', 'error');
     }
   };
 
@@ -637,15 +727,17 @@ const App = () => {
       );
       
       // Hacer la petición en background
-      moviesApi.update(movieId, { rating: newRating }, user.token)
+      moviesApi.update(movieId, { rating: newRating })
         .catch((error) => {
           console.error('Error updating rating:', error);
           // Revertir cambios si falla
           setAllMovies(oldAllMovies);
           setMovies(oldMovies);
+          notify('Could not save the rating. Change reverted.', 'error');
         });
     } catch (error) {
       console.error('Error updating rating:', error);
+      notify('Could not save the rating.', 'error');
     }
   };
 
@@ -680,15 +772,17 @@ const App = () => {
       );
       
       // Hacer la petición en background
-      seriesApi.update(seriesId, { rating: newRating }, user.token)
+      seriesApi.update(seriesId, { rating: newRating })
         .catch((error) => {
           console.error('Error updating series rating:', error);
           // Revertir cambios si falla
           setAllSeries(oldAllSeries);
           setSeries(oldSeries);
+          notify('Could not save the rating. Change reverted.', 'error');
         });
     } catch (error) {
       console.error('Error updating series rating:', error);
+      notify('Could not save the rating.', 'error');
     }
   };
 
@@ -718,17 +812,18 @@ const App = () => {
       setMovies((prev) => prev.filter((m) => m.id !== movieId));
       
       // Hacer la petición en background (sin await)
-      moviesApi.delete(movieId, user.token)
+      moviesApi.delete(movieId)
+        .then(() => notify('Movie deleted.'))
         .catch((error) => {
           console.error('Error deleting movie:', error);
           // Revertir cambios si falla
           setAllMovies(oldAllMovies);
           setMovies(oldMovies);
-          alert('Error deleting movie. Change reverted.');
+          notify('Could not delete the movie. Change reverted.', 'error');
         });
     } catch (error) {
       console.error('Error deleting movie:', error);
-      alert('Error deleting movie');
+      notify('Could not delete the movie.', 'error');
     }
   };
 
@@ -796,13 +891,14 @@ const App = () => {
         total_seasons: tmdbData?.total_seasons || null,
         current_season: 1,
         status_id: pendingStatus?.id || 1,
-      }, user.token);
+      });
       
       // Reemplazar serie temporal con la real
       setAllSeries((prev) =>
         prev.map((s) => (s.id === tempId ? createdSeries : s))
       );
-      
+      notify(`Added "${title}" to your series.`);
+
       // Resetear página y búsqueda
       setCurrentPage(0);
       setSearchTerm('');
@@ -813,7 +909,7 @@ const App = () => {
       }, 500);
     } catch (error) {
       console.error('Error adding series:', error);
-      alert('Error adding series');
+      notify('Could not add the series. Please try again.', 'error');
     }
   };
 
@@ -847,14 +943,16 @@ const App = () => {
       );
       
       // Hacer la petición en background
-      seriesApi.update(seriesId, updates, user.token)
+      seriesApi.update(seriesId, updates)
         .catch((error) => {
           console.error('Error updating series:', error);
           setAllSeries(oldAllSeries);
           setSeries(oldSeries);
+          notify('Could not update the series. Change reverted.', 'error');
         });
     } catch (error) {
       console.error('Error updating series:', error);
+      notify('Could not update the series.', 'error');
     }
   };
 
@@ -871,16 +969,17 @@ const App = () => {
       setAllSeries((prev) => prev.filter((s) => s.id !== seriesId));
       setSeries((prev) => prev.filter((s) => s.id !== seriesId));
       
-      seriesApi.delete(seriesId, user.token)
+      seriesApi.delete(seriesId)
+        .then(() => notify('Series deleted.'))
         .catch((error) => {
           console.error('Error deleting series:', error);
           setAllSeries(oldAllSeries);
           setSeries(oldSeries);
-          alert('Error deleting series. Change reverted.');
+          notify('Could not delete the series. Change reverted.', 'error');
         });
     } catch (error) {
       console.error('Error deleting series:', error);
-      alert('Error deleting series');
+      notify('Could not delete the series.', 'error');
     }
   };
 
@@ -904,14 +1003,16 @@ const App = () => {
         )
       );
       
-      seriesApi.update(seriesId, { status_id: newStatusId }, user.token)
+      seriesApi.update(seriesId, { status_id: newStatusId })
         .catch((error) => {
           console.error('Error updating series status:', error);
           setAllSeries(oldAllSeries);
           setSeries(oldSeries);
+          notify('Could not update the status. Change reverted.', 'error');
         });
     } catch (error) {
       console.error('Error updating series status:', error);
+      notify('Could not update the status.', 'error');
     }
   };
 
@@ -988,11 +1089,12 @@ const App = () => {
         genres: bookData.genres || null,
         total_pages: bookData.total_pages || null,
         status_id: pendingStatus?.id || bookStatuses[0]?.id || 1,
-      }, user.token);
+      });
 
       setAllBooks((prev) =>
         prev.map((b) => (b.id === tempId ? createdBook[0] || createdBook : b))
       );
+      notify(`Added "${title}" to your books.`);
 
       setCurrentPage(0);
       setSearchTerm('');
@@ -1000,7 +1102,7 @@ const App = () => {
       setTimeout(() => { loadAllBooks(); }, 500);
     } catch (error) {
       console.error('Error adding book:', error);
-      alert('Error adding book');
+      notify('Could not add the book. Please try again.', 'error');
     }
   };
 
@@ -1022,14 +1124,16 @@ const App = () => {
       setBooks((prev) =>
         prev.map((b) => b.id === bookId ? { ...b, status_id: newStatusId } : b)
       );
-      booksApi.update(bookId, { status_id: newStatusId }, user.token)
+      booksApi.update(bookId, { status_id: newStatusId })
         .catch((error) => {
           console.error('Error updating book status:', error);
           setAllBooks(oldAllBooks);
           setBooks(oldBooks);
+          notify('Could not update the status. Change reverted.', 'error');
         });
     } catch (error) {
       console.error('Error updating book status:', error);
+      notify('Could not update the status.', 'error');
     }
   };
 
@@ -1051,14 +1155,16 @@ const App = () => {
       setBooks((prev) =>
         prev.map((b) => b.id === bookId ? { ...b, rating: newRating } : b)
       );
-      booksApi.update(bookId, { rating: newRating }, user.token)
+      booksApi.update(bookId, { rating: newRating })
         .catch((error) => {
           console.error('Error updating book rating:', error);
           setAllBooks(oldAllBooks);
           setBooks(oldBooks);
+          notify('Could not save the rating. Change reverted.', 'error');
         });
     } catch (error) {
       console.error('Error updating book rating:', error);
+      notify('Could not save the rating.', 'error');
     }
   };
 
@@ -1077,16 +1183,17 @@ const App = () => {
     try {
       setAllBooks((prev) => prev.filter((b) => b.id !== bookId));
       setBooks((prev) => prev.filter((b) => b.id !== bookId));
-      booksApi.delete(bookId, user.token)
+      booksApi.delete(bookId)
+        .then(() => notify('Book deleted.'))
         .catch((error) => {
           console.error('Error deleting book:', error);
           setAllBooks(oldAllBooks);
           setBooks(oldBooks);
-          alert('Error deleting book. Change reverted.');
+          notify('Could not delete the book. Change reverted.', 'error');
         });
     } catch (error) {
       console.error('Error deleting book:', error);
-      alert('Error deleting book');
+      notify('Could not delete the book.', 'error');
     }
   };
 
@@ -1098,7 +1205,7 @@ const App = () => {
   /**
    * Filtrar series según búsqueda, rating y género
    */
-  const searchedSeries = allSeries.filter((serie) => {
+  const searchedSeries = sortedSeries.filter((serie) => {
     const title = serie.title || '';
     const year = serie.year;
     const searchLower = debouncedSearchTerm.toLowerCase().trim();
@@ -1134,7 +1241,7 @@ const App = () => {
    * Busca por título, año o director
    * Aplica paginación después de filtrar
    */
-  const searchedMovies = allMovies.filter((movie) => {
+  const searchedMovies = sortedMovies.filter((movie) => {
     const title = movie.title || '';
     const year = movie.year;
     const director = movie.director || '';
@@ -1189,7 +1296,7 @@ const App = () => {
   const searchSeriesTotalPages = Math.ceil(searchedSeries.length / pageSize);
 
   // Filtrar libros según búsqueda, rating y status
-  const searchedBooks = allBooks.filter((book) => {
+  const searchedBooks = sortedBooks.filter((book) => {
     const title = book.title || '';
     const author = book.author || '';
     const isbn = book.isbn || '';
@@ -1237,130 +1344,144 @@ const App = () => {
     setMinRating(0);
     setSelectedGenre(null);
     setSearchTerm('');
+    setSorts((prev) => {
+      if (!prev[viewMode]) return prev;
+      const next = { ...prev };
+      delete next[viewMode];
+      localStorage.setItem('watchlog_sorts', JSON.stringify(next));
+      return next;
+    });
     setCurrentPage(0);
+  };
+
+  // Datos para estados vacíos
+  const sourceCount = viewMode === 'movies' ? allMovies.length : viewMode === 'series' ? allSeries.length : allBooks.length;
+  const hasActiveFilters = Boolean(searchTerm || filterStatus !== 'all' || minRating > 0 || selectedGenre);
+  const currentTab = VIEW_TABS.find((tab) => tab.id === viewMode) || VIEW_TABS[0];
+
+  const handleOpenAdd = () => {
+    if (!user) {
+      setShouldOpenAddMovieAfterLogin(true);
+      setShowLoginModal(true);
+    } else {
+      setShowAddMovieModal(true);
+    }
+  };
+
+  const handleCompleteData = () => {
+    if (viewMode === 'movies') {
+      if (!user) {
+        setPendingAction(() => () => fillMissingTMDBData(allMovies));
+        setShowLoginModal(true);
+      } else {
+        fillMissingTMDBData(allMovies);
+      }
+    } else if (viewMode === 'books') {
+      if (!user) {
+        setPendingAction(() => () => fillMissingIsbnData(allBooks));
+        setShowLoginModal(true);
+      } else {
+        fillMissingIsbnData(allBooks);
+      }
+    }
+  };
+
+  const closeLoginModal = () => {
+    setShowLoginModal(false);
+    setLoginError(null);
+    setPendingAction(null);
+    setShouldOpenAddMovieAfterLogin(false);
   };
 
   // Render de la UI - Siempre mostrar la app (sin pantalla de login al inicio)
   return (
-    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-purple-900 to-slate-900">
-      <div className="container mx-auto px-3 py-4 sm:px-4 sm:py-6 md:px-4 md:py-8 max-w-7xl">
+    <div className="min-h-screen bg-ink-900 text-paper">
+      <main className="container mx-auto px-3 py-4 sm:px-4 sm:py-6 md:px-6 md:py-8 max-w-7xl">
         {/* Header */}
-        <div className="flex flex-col gap-4 mb-6 sm:mb-8">
-          {/* Title and Logo */}
-          <div className="flex items-center gap-2 sm:gap-3">
+        <header className="flex flex-col gap-4 mb-6 sm:mb-8">
+          {/* Title and View Toggle */}
+          <div className="flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
             <button
+              type="button"
               onClick={() => {
-                // Reset everything to initial state
                 clearAllFilters();
                 setShowAddMovieModal(false);
               }}
-              className="flex items-center gap-2 sm:gap-3 hover:opacity-80 transition cursor-pointer group flex-shrink-0"
+              className="flex items-center gap-2 sm:gap-3 self-start rounded-lg group cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300 focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900"
               title="Click to reset filters"
+              aria-label="Ivan's WatchLog — reset filters"
             >
-              <Film className="w-8 sm:w-10 h-8 sm:h-10 text-purple-400 group-hover:scale-110 transition flex-shrink-0" />
-              <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white">WatchLog</h1>
+              <Film className="w-8 sm:w-9 h-8 sm:h-9 text-accent-400 group-hover:rotate-6 transition flex-shrink-0" aria-hidden="true" />
+              <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-paper">
+                Ivan's WatchLog
+              </h1>
             </button>
 
             {/* View Mode Toggle */}
-            <div className="ml-auto sm:ml-8 flex gap-1 sm:gap-2">
-              <button
-                onClick={() => {
-                  setViewMode('movies');
-                  setCurrentPage(0);
-                }}
-                className={`px-2 sm:px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm font-semibold flex items-center gap-1 transition whitespace-nowrap ${
-                  viewMode === 'movies'
-                    ? 'bg-purple-500 text-white'
-                    : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                }`}
-              >
-                <Film size={14} className="hidden sm:block" /> Movies
-              </button>
-              <button
-                onClick={() => {
-                  setViewMode('series');
-                  setCurrentPage(0);
-                }}
-                className={`px-2 sm:px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm font-semibold flex items-center gap-1 transition whitespace-nowrap ${
-                  viewMode === 'series'
-                    ? 'bg-purple-500 text-white'
-                    : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                }`}
-              >
-                <Tv size={14} className="hidden sm:block" /> Series
-              </button>
-              <button
-                onClick={() => {
-                  setViewMode('books');
-                  setCurrentPage(0);
-                }}
-                className={`px-2 sm:px-3 py-1.5 sm:py-2 rounded text-xs sm:text-sm font-semibold flex items-center gap-1 transition whitespace-nowrap ${
-                  viewMode === 'books'
-                    ? 'bg-purple-500 text-white'
-                    : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                }`}
-              >
-                <BookOpen size={14} className="hidden sm:block" /> Books
-              </button>
+            <div
+              className="sm:ml-auto inline-flex w-full sm:w-auto bg-ink-800 border border-ink-700 rounded-lg p-1 gap-1"
+              role="group"
+              aria-label="Library view"
+            >
+              {VIEW_TABS.map((tab) => {
+                const Icon = tab.icon;
+                const isActive = viewMode === tab.id;
+                return (
+                  <button
+                    key={tab.id}
+                    type="button"
+                    onClick={() => {
+                      setViewMode(tab.id);
+                      setCurrentPage(0);
+                    }}
+                    aria-pressed={isActive}
+                    className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-md text-xs sm:text-sm font-semibold transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300 ${
+                      isActive
+                        ? 'bg-accent-400 text-ink-950'
+                        : 'text-paper-muted hover:text-paper hover:bg-ink-700'
+                    }`}
+                  >
+                    <Icon size={14} className="hidden sm:block" aria-hidden="true" />
+                    {tab.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap gap-2 w-full">
+          <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
+            <button type="button" onClick={handleOpenAdd} className={BUTTON_STYLES.primary}>
+              <Plus className="w-4 h-4" aria-hidden="true" />
+              Add
+            </button>
             <button
-              onClick={() => {
-                if (viewMode === 'movies') {
-                  if (!user) {
-                    setPendingAction(() => () => fillMissingTMDBData(allMovies));
-                    setShowLoginModal(true);
-                  } else {
-                    fillMissingTMDBData(allMovies);
-                  }
-                } else if (viewMode === 'books') {
-                  if (!user) {
-                    setPendingAction(() => () => fillMissingIsbnData(allBooks));
-                    setShowLoginModal(true);
-                  } else {
-                    fillMissingIsbnData(allBooks);
-                  }
-                }
-              }}
-              disabled={viewMode === 'series'}
-              className={`px-3 py-2 sm:px-4 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition text-xs sm:text-sm font-semibold flex-1 sm:flex-none whitespace-nowrap ${viewMode === 'series' ? 'opacity-50 cursor-not-allowed' : ''}`}
+              type="button"
+              onClick={() => setShowExportModal(true)}
+              className={BUTTON_STYLES.secondary}
+              title={`Export your ${viewMode === 'movies' ? 'movie library' : viewMode === 'series' ? 'series library' : 'book library'}`}
+            >
+              <Download className="w-4 h-4" aria-hidden="true" />
+              Export
+            </button>
+            <button
+              type="button"
+              onClick={handleCompleteData}
+              disabled={viewMode === 'series' || fillingTMDB || fillingIsbn}
+              className={BUTTON_STYLES.secondary}
               title={viewMode === 'movies' ? 'Fill poster, year, director and genres from TMDB' : 'Fill missing ISBNs from Google Books'}
             >
-              🔍 Complete
-            </button>
-            <button
-              onClick={() => setShowExportModal(true)}
-              className={`px-3 py-2 sm:px-4 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition text-xs sm:text-sm font-semibold flex-1 sm:flex-none whitespace-nowrap`}
-              title={`Exporta tu ${viewMode === 'movies' ? 'librería de películas' : viewMode === 'series' ? 'librería de series' : 'librería de libros'}`}
-            >
-              💾 Export
-            </button>
-            <button
-              onClick={() => {
-                if (!user) {
-                  setShouldOpenAddMovieAfterLogin(true);
-                  setShowLoginModal(true);
-                } else {
-                  setShowAddMovieModal(true);
-                }
-              }}
-              className={`px-3 py-2 sm:px-4 sm:py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition text-xs sm:text-sm font-semibold flex-1 sm:flex-none whitespace-nowrap`}
-            >
-              ➕ Add
+              <Sparkles className="w-4 h-4" aria-hidden="true" />
+              Complete
             </button>
             {user && (
-              <button
-                onClick={logout}
-                className={`px-3 py-2 sm:px-4 sm:py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg transition text-xs sm:text-sm font-semibold flex-1 sm:flex-none whitespace-nowrap`}
-              >
+              <button type="button" onClick={handleLogout} className={BUTTON_STYLES.dangerOutline}>
+                <LogOut className="w-4 h-4" aria-hidden="true" />
                 Logout
               </button>
             )}
           </div>
-        </div>
+        </header>
 
         {/* Filtros */}
         <div className="mb-4 sm:mb-6">
@@ -1382,13 +1503,16 @@ const App = () => {
             }}
             genres={genres}
             viewMode={viewMode}
+            sortBy={sortBy}
+            onSortChange={handleSortChange}
+            sortOptions={SORT_OPTIONS[viewMode] || SORT_OPTIONS.movies}
           />
         </div>
 
         {/* Estadísticas */}
         <div className="mb-4 sm:mb-6">
           <Stats
-            movies={viewMode === 'movies' ? allMovies : viewMode === 'series' ? allSeries : allBooks}
+            movies={viewMode === 'movies' ? sortedMovies : viewMode === 'series' ? sortedSeries : sortedBooks}
             statuses={
               viewMode === 'movies'
                 ? statuses.filter(s => s.description !== 'Watching')
@@ -1401,31 +1525,55 @@ const App = () => {
           />
         </div>
 
-        {/* Status de completar datos TMDB */}
+        {/* Banner de error de carga */}
+        {loadError && (
+          <ErrorBanner
+            message={loadError}
+            onRetry={loadInitialData}
+            className="mb-4 sm:mb-6"
+          />
+        )}
+
+        {/* Estado de completar datos TMDB / ISBN */}
         {fillingTMDB && (
-          <div className="bg-slate-800 rounded-lg p-3 sm:p-4 mb-4 sm:mb-6 border border-blue-500">
-            <p className="text-white text-xs sm:text-sm">{tmdbFillStatus}</p>
+          <div role="status" aria-live="polite" className="flex items-center gap-2.5 bg-ink-800 border border-accent-400/40 rounded-xl p-3 sm:p-4 mb-4 sm:mb-6">
+            <Loader2 className="w-4 h-4 animate-spin text-accent-400 flex-shrink-0" aria-hidden="true" />
+            <p className="text-paper text-xs sm:text-sm">{tmdbFillStatus}</p>
           </div>
         )}
-
-        {/* Status de completar ISBNs */}
         {fillingIsbn && (
-          <div className="bg-slate-800 rounded-lg p-3 sm:p-4 mb-4 sm:mb-6 border border-blue-500">
-            <p className="text-white text-xs sm:text-sm">{isbnFillStatus}</p>
+          <div role="status" aria-live="polite" className="flex items-center gap-2.5 bg-ink-800 border border-accent-400/40 rounded-xl p-3 sm:p-4 mb-4 sm:mb-6">
+            <Loader2 className="w-4 h-4 animate-spin text-accent-400 flex-shrink-0" aria-hidden="true" />
+            <p className="text-paper text-xs sm:text-sm">{isbnFillStatus}</p>
           </div>
         )}
 
-        {/* Lista de películas/series */}
+        {/* Lista de películas/series/libros */}
         {loading ? (
-          <LoadingSpinner />
+          <GridSkeleton count={10} />
         ) : displayList.length === 0 ? (
-          <div className="text-center text-slate-400 py-8 sm:py-12 text-sm sm:text-base">
-            No {viewMode === 'movies' ? 'movies' : viewMode === 'series' ? 'series' : 'books'} to show
-          </div>
+          sourceCount === 0 && !hasActiveFilters ? (
+            <EmptyState
+              icon={currentTab.icon}
+              title={`Your ${viewMode} library is empty`}
+              description={`Add your first ${currentTab.singular} to start tracking what you watch and read.`}
+              actionLabel={`Add your first ${currentTab.singular}`}
+              onAction={handleOpenAdd}
+            />
+          ) : (
+            <EmptyState
+              icon={SearchX}
+              title={`No ${viewMode} match your filters`}
+              description="Try adjusting your search or filters to find what you're looking for."
+              actionLabel="Clear filters"
+              onAction={clearAllFilters}
+              secondary
+            />
+          )
         ) : (
           <>
             <div className="grid grid-cols-1 xs:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-2 sm:gap-3 md:gap-4">
-              {displayList.map((item) => (
+              {displayList.map((item, index) => (
                 <div key={`${viewMode}-${item.id}`}>
                   {viewMode === 'movies' ? (
                     <MovieCard
@@ -1434,7 +1582,7 @@ const App = () => {
                       onStatusChange={handleStatusChange}
                       onDelete={handleDelete}
                       onRatingChange={handleRatingChange}
-                      user={user}
+                      priority={index === 0}
                     />
                   ) : viewMode === 'series' ? (
                     <SeriesCard
@@ -1444,7 +1592,7 @@ const App = () => {
                       onDelete={handleSeriesDelete}
                       onUpdate={handleSeriesUpdate}
                       onRatingChange={handleSeriesRatingChange}
-                      user={user}
+                      priority={index === 0}
                     />
                   ) : (
                     <BookCard
@@ -1453,7 +1601,7 @@ const App = () => {
                       onStatusChange={handleBookStatusChange}
                       onDelete={handleDeleteBook}
                       onRatingChange={handleBookRatingChange}
-                      user={user}
+                      priority={index === 0}
                     />
                   )}
                 </div>
@@ -1461,101 +1609,89 @@ const App = () => {
             </div>
 
             {/* Controles de paginación */}
-            <div className="mt-6 sm:mt-8 flex items-center justify-center gap-2 sm:gap-4 flex-wrap">
+            <nav aria-label="Pagination" className="mt-6 sm:mt-8 flex items-center justify-center gap-2 sm:gap-4 flex-wrap">
               <button
+                type="button"
                 onClick={handlePrevPage}
                 disabled={currentPage === 0}
-                className={`px-2 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-base ${BUTTON_STYLES.secondary_lg}`}
+                className={`${BUTTON_STYLES.secondary_lg} px-3 sm:px-4`}
               >
                 ← Prev
               </button>
-              
-              <span className="text-sm sm:text-base text-white whitespace-nowrap">
+
+              <span className="text-sm sm:text-base text-paper whitespace-nowrap">
                 Page {currentPage + 1} of {displayTotal || 1}
               </span>
-              
+
               <button
+                type="button"
                 onClick={handleNextPage}
                 disabled={currentPage >= displayTotal - 1}
-                className={`px-2 sm:px-4 py-1.5 sm:py-2 text-xs sm:text-base ${BUTTON_STYLES.secondary_lg}`}
+                className={`${BUTTON_STYLES.secondary_lg} px-3 sm:px-4`}
               >
                 Next →
               </button>
-            </div>
+            </nav>
           </>
         )}
-      </div>
+      </main>
 
-      {/* Modal de Login */}
+      {/* Modal de Login (Supabase Auth)
+          Solo se abre cuando se intenta una acción de escritura (requireAuth);
+          la navegación y lectura no piden sesión. */}
       <LoginModal
         show={showLoginModal}
-        token={token}
-        onTokenChange={setToken}
         onSignIn={handleLoginModal}
-        onClose={() => {
-          setShowLoginModal(false);
-          setToken('');
-          setPendingAction(null);
-        }}
+        onClose={closeLoginModal}
+        error={loginError}
       />
 
-      {/* Add Movie/Series Modal */}
-      {showAddMovieModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-end sm:items-center justify-center z-50 p-3 sm:p-6">
-          <div className="bg-slate-800 rounded-lg p-4 sm:p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-            <div className="flex justify-between items-center mb-4 sm:mb-6">
-              <h2 className="text-lg sm:text-xl font-semibold text-white">
-                Add New {viewMode === 'movies' ? 'Movie' : viewMode === 'series' ? 'Series' : 'Book'}
-              </h2>
-              <button
-                onClick={() => setShowAddMovieModal(false)}
-                className="text-slate-400 hover:text-white transition flex-shrink-0"
-              >
-                <X size={20} />
-              </button>
-            </div>
-            
-            <div>
-              {viewMode === 'movies' ? (
-                <AddItemForm
-                  onAdd={(title) => {
-                    handleAddMovie(title);
-                    setShowAddMovieModal(false);
-                  }}
-                  isInModal={true}
-                />
-              ) : viewMode === 'series' ? (
-                <AddItemForm
-                  onAdd={(title) => {
-                    handleAddSeries(title);
-                    setShowAddMovieModal(false);
-                  }}
-                  placeholder="Series title..."
-                  isInModal={true}
-                />
-              ) : (
-                <AddItemForm
-                  onAdd={(title) => {
-                    handleAddBook(title);
-                    setShowAddMovieModal(false);
-                  }}
-                  placeholder="Book title..."
-                  isInModal={true}
-                />
-              )}
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Add Movie/Series/Book Modal */}
+      <Modal
+        open={showAddMovieModal}
+        onClose={() => setShowAddMovieModal(false)}
+        title={`Add New ${viewMode === 'movies' ? 'Movie' : viewMode === 'series' ? 'Series' : 'Book'}`}
+      >
+        {viewMode === 'movies' ? (
+          <AddItemForm
+            onAdd={(title) => {
+              handleAddMovie(title);
+              setShowAddMovieModal(false);
+            }}
+            isInModal={true}
+          />
+        ) : viewMode === 'series' ? (
+          <AddItemForm
+            onAdd={(title) => {
+              handleAddSeries(title);
+              setShowAddMovieModal(false);
+            }}
+            placeholder="Series title..."
+            isInModal={true}
+          />
+        ) : (
+          <AddItemForm
+            onAdd={(title) => {
+              handleAddBook(title);
+              setShowAddMovieModal(false);
+            }}
+            placeholder="Book title..."
+            isInModal={true}
+          />
+        )}
+      </Modal>
 
       {/* Export Modal */}
       {showExportModal && (
         <Export
-          movies={viewMode === 'movies' ? allMovies : viewMode === 'series' ? allSeries : allBooks}
+          movies={viewMode === 'movies' ? sortedMovies : viewMode === 'series' ? sortedSeries : sortedBooks}
           onClose={() => setShowExportModal(false)}
           viewMode={viewMode}
+          notify={notify}
         />
       )}
+
+      <ToastStack toasts={toasts} onDismiss={dismissToast} />
     </div>
   );
 };

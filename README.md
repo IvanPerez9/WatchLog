@@ -1,10 +1,11 @@
-# WatchLog - Movie Tracker
+# Ivan's WatchLog
 
 Web application to manage your movies, series and books library. Track watched/read, pending, and in-progress items with automatic TMDB and Google Books synchronization.
 
 📖 **Read this in**: [Español](README.es.md)
 
 ## 🌐 Live Demo
+
 
 [https://watchlog-vtlx.netlify.app/](https://watchlog-vtlx.netlify.app/) - Hosted on Netlify
 
@@ -38,7 +39,7 @@ Web application to manage your movies, series and books library. Track watched/r
 
 ### Why does it exist?
 
-**WatchLog** was born from the need to have a single centralized place to manage all your entertainment content. Tired of using third-party applications or CSVs to record what movies you watched.
+**Ivan's WatchLog** was born from the need to have a single centralized place to manage all your entertainment content. Tired of using third-party applications or CSVs to record what movies you watched.
 
 **Future vision:** Expand beyond movies to include TV series and books. A unified space where you **own your data** and can access it from any device, anytime.
 
@@ -53,7 +54,7 @@ Web application to manage your movies, series and books library. Track watched/r
 
 ### Core
 - 🎬 **Movies, Series & Books** - Complete CRUD for movies, TV series and books
-- 🔐 **Secure Authentication** - Token-based with database validation
+- 🔐 **Secure Authentication** - Email + password via Supabase Auth (JWT, no secrets in the frontend)
 - 💾 **Persistence** - All data stored in PostgreSQL (Supabase)
 
 ### Status Management
@@ -77,9 +78,11 @@ Web application to manage your movies, series and books library. Track watched/r
 - 📥 **Export Data** - Download library as CSV or JSON
 
 ### Interface
-- 📱 **Responsive Design** - Mobile, tablet and desktop
+- 📱 **Responsive Design** - Mobile, tablet and desktop (two-column grid from 420px)
 - ⚡ **Ultra Fast** - Built with Vite
-- 🌙 **Dark Theme** - Easy on the eyes
+- 🌙 **Dark Theme** - "Marquesina" palette: warm charcoal surfaces, a single amber/brass accent, coral alerts and serif display headings
+- ♿ **Accessible by default** - Keyboard-friendly star rating, labelled icon buttons, focus-visible rings, accessible modals (Esc + focus trap)
+- 🎨 **Consistent states** - Skeleton loading grid, empty states with CTA, error banner with retry and toast notifications
 
 ## 📋 Requirements
 
@@ -124,7 +127,6 @@ Create a `.env` file in the root (never commit this!):
 VITE_SUPABASE_URL=https://your-project.supabase.co
 VITE_SUPABASE_ANON_KEY=your_anon_key
 VITE_TMDB_API_KEY=your_tmdb_api_key
-VITE_AUTH_TOKEN=your_secret_token_here
 ```
 
 ⚠️ **Security**: Add `.env` to `.gitignore` - it's already there, never push this file!
@@ -137,20 +139,14 @@ Reference: See `.env.example` for the structure
 2. Create an API key (free tier available)
 3. Add it to `.env` as `VITE_TMDB_API_KEY`
 
-### 6. Create your auth token
+### 6. Enable Supabase Auth
 
-Generate a strong random token (no spaces):
-
-```bash
-# Linux/Mac
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-
-# Or use any online generator: https://random.org/strings/
-```
-
-Then:
-1. Add it to `.env` as `VITE_AUTH_TOKEN`
-2. Add it to Supabase: SQL Editor → Insert into `valid_tokens` table
+1. Dashboard → **Authentication → Users → Add user** (email + password).
+   The frontend only offers **Sign in** — accounts are created from the dashboard.
+2. Dashboard → **Authentication → Providers → Email**:
+   - Enable the Email provider
+   - Turn **OFF** "Confirm email"
+   - Turn **OFF** "Allow new users to sign up"
 
 ### 7. Start development
 
@@ -162,17 +158,17 @@ Open http://localhost:3000
 
 ## 💻 Usage
 
-## 💻 Usage
-
 ### View & Search
+Browsing works **without signing in**:
 - 👁️ Switch between Movies, Series and Books tabs
 - 🔍 Search movies/series by title, year, or director
 - 📚 Search books by title, author or ISBN
 - 🎭 Filter by status (Pending, Watched, Favorite, Watching)
 - ⭐ Filter by minimum rating
+- ↕️ Sort by last update, title, year or rating (plus author for books)
 
 ### Manage Content
-Sign in with your token to:
+These actions open the sign-in dialog first:
 - ➕ Add new movies/series
 - ⭐ Rate with half-star precision
 - 🎯 Change status
@@ -206,11 +202,11 @@ Sign in with your token to:
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
 | Frontend | React + Vite | Interactive UI |
-| Styles | Tailwind CSS | Responsive styling |
+| Styles | Tailwind CSS + design tokens | Responsive styling and theming |
 | Icons | Lucide React | Modern icons |
 | Backend | Supabase | PostgreSQL + REST API |
-| External Data | TMDB API | Movie information |
-| Auth | Token-based | Security |
+| External Data | TMDB API / Google Books API | Movies, series and books metadata |
+| Auth | Supabase Auth (email + password) | Security |
 
 ## 📁 Project Structure
 
@@ -223,36 +219,42 @@ watchlog/
 │   ├── api/
 │   │   ├── supabase.js            # Supabase REST client
 │   │   ├── supabase-client.js     # Supabase client instance
-│   │   └── tmdb.js                # TMDB API client
+│   │   ├── tmdb.js                # TMDB API client
+│   │   └── googlebooks.js         # Google Books API client
 │   ├── auth/
-│   │   ├── useAuth.js             # Authentication hook
-│   │   └── LoginModal.jsx         # Login modal component
+│   │   └── useAuth.js             # Authentication hook
 │   ├── components/
+│   │   ├── auth/
+│   │   │   └── LoginModal.jsx     # Login modal component
 │   │   ├── common/                # Reusable components
-│   │   │   ├── StarRating.jsx
-│   │   │   ├── PosterImage.jsx
-│   │   │   ├── DeleteButton.jsx
-│   │   │   └── StatusSelector.jsx
+│   │   │   ├── EmptyState.jsx     # Empty / no-results state
+│   │   │   ├── ErrorBanner.jsx    # Inline error with retry
+│   │   │   ├── Modal.jsx          # Accessible modal shell
+│   │   │   ├── Poster.jsx         # Poster with fallback + delete action
+│   │   │   ├── Skeleton.jsx       # Card / grid loading skeletons
+│   │   │   ├── StarRating.jsx     # Accessible 0.5–5 rating control
+│   │   │   └── ToastStack.jsx     # Success / error notifications
 │   │   ├── movies/                # Movie-specific components
 │   │   │   └── MovieCard.jsx
 │   │   ├── series/                # Series-specific components
 │   │   │   └── SeriesCard.jsx
 │   │   ├── books/                 # Book-specific components
-│   │   │   ├── BookCard.jsx
-│   │   │   └── BookSearchForm.jsx
-│   │   ├── shared/                # Shared UI components
-│   │   │   ├── AddItemForm.jsx
-│   │   │   ├── Filters.jsx
-│   │   │   ├── Stats.jsx
-│   │   │   └── Export.jsx
+│   │   │   └── BookCard.jsx
+│   │   └── shared/                # Shared UI components
+│   │       ├── AddItemForm.jsx
+│   │       ├── Filters.jsx
+│   │       ├── Stats.jsx
+│   │       └── Export.jsx
 │   ├── styles/
-│   │   └── buttonStyles.js        # Button styling constants
+│   │   └── buttonStyles.js        # Button / input tokens and variants
 │   └── utils/
 │       ├── ratingUtils.js
 │       ├── exportUtils.js
+│       ├── sortUtils.js
 │       └── dateUtils.js
 ├── public/
 ├── index.html
+├── tailwind.config.js             # Design tokens (colors, fonts, breakpoints)
 ├── package.json
 ├── vite.config.js
 ├── .env.example
@@ -272,6 +274,46 @@ npm run preview  # Build preview
 ### Environment variables in development
 
 Use `.env.example` as reference for new contributors.
+
+### Design system
+
+All colours, typography, radii and shadows are defined once in `tailwind.config.js` and used through semantic tokens:
+
+| Token | Value | Use |
+|---|---|---|
+| `ink-900` / `ink-800` / `ink-700` | `#0e0e0c` / `#181816` / `#24231f` | Page background, surfaces, controls |
+| `accent-400` | `#e8b04b` | Single accent (marquee amber): primary actions, active state, stars, progress, focus rings |
+| `danger-500` | `#ff6b57` | Errors, alerts and destructive actions |
+| `paper` | `#f2eee3` | Main text (warm off-white) |
+| `font-display` | system serif stack | Brand and card titles |
+| `xs` breakpoint | `420px` | Two-column card grid on mobile |
+
+Conventions:
+
+- Use `BUTTON_STYLES`, `INPUT_STYLES` and `ELEMENT_STYLES` from `src/styles/buttonStyles.js` instead of hardcoding button and input classes.
+- Every interactive element must have a visible `focus-visible` ring (already included in the shared styles).
+- User feedback goes through the toast stack (`notify` in `src/app.jsx`) — never `alert()`.
+- Loading states use skeletons (`GridSkeleton`), errors use `ErrorBanner` with retry, and empty states use `EmptyState` with a CTA.
+- Modals use the shared `Modal` component (Escape to close, focus trap, backdrop click) and icon-only buttons always carry an `aria-label`.
+- Icons come from `lucide-react`; avoid emoji as icons.
+
+### Database backups
+
+The Supabase free plan has no automatic backups. This repo ships two GitHub
+Actions workflows:
+
+- `.github/workflows/backup-database.yml` — every **15 days** (1st and 16th) it
+  exports movies, series and books to **plain JSON** and commits the files to
+  this repo as `backup/watchlog-YYYY-MM-DD-<type>.json`.
+- `.github/workflows/cleanup-backups.yml` — **monthly**, deletes backups older
+  than 30 days.
+
+Setup: repo → **Settings → Secrets and variables → Actions** and add:
+- `DATABASE_URL` — Supabase **Session pooler** connection string (Connect → URI).
+  GitHub runners are IPv4-only, the direct connection is IPv6.
+
+Restore: `node scripts/json-to-sql.mjs backup/watchlog-YYYY-MM-DD-books.json`
+→ paste the generated SQL into the Supabase SQL Editor.
 
 ## 📄 License
 
@@ -305,7 +347,7 @@ See [LICENSE](LICENSE.md) for more details.
 - [x] Consistent UI between movies and series
 - [x] Recent updates sorting (by `updated_at`)
 - [x] Display "Updated X hours ago" on cards (using `updated_at`)
-- [x] Loading spinners during data fetch
+- [x] Skeleton loading states during data fetch
 
 ### Phase 4 - Books Support ✅
 - [x] Separate `books` table in database
@@ -313,6 +355,14 @@ See [LICENSE](LICENSE.md) for more details.
 - [x] Book card component with author/ISBN and pages
 - [x] ISBN search capability (search and metadata lookup)
 - [x] Books management (add, edit, delete, rate)
+
+### Design & UX refresh ✅
+- [x] Design tokens (palette, typography, breakpoints) in `tailwind.config.js`
+- [x] Single primary action hierarchy and unified button/input styles
+- [x] Replaced spinner with card skeletons
+- [x] Toast notifications, error banner with retry, empty states with CTA
+- [x] Accessible modal, keyboard rating slider and labelled icon buttons
+- [x] Responsive `xs` breakpoint and mobile-friendly delete actions
 
 ### Phase 5 - Advanced Features
 - [ ] Custom lists and collections
@@ -324,6 +374,6 @@ See [LICENSE](LICENSE.md) for more details.
 
 <div align="center">
 
-[⬆️ Back to top](#watchlog---movie-tracker)
+[⬆️ Back to top](#ivans-watchlog)
 
 </div>

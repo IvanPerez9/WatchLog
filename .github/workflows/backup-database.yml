@@ -1,0 +1,98 @@
+name: Backup database
+
+# Backup de la base de datos en JSON (el plan gratis no incluye backups)
+# Cada 15 días (días 1 y 16) exporta cada tipo de contenido a JSON legible
+# y lo sube al propio repo dentro de backup/:
+#   backup/watchlog-YYYY-MM-DD-peliculas.json
+#   backup/watchlog-YYYY-MM-DD-series.json
+#   backup/watchlog-YYYY-MM-DD-libros.json
+# (cleanup-backups.yml se encarga de borrar los de más de 30 días)
+#
+# Los JSON solo contienen títulos/valores de la lista (sin datos personales),
+# así que se suben sin cifrar y se pueden leer directamente en el repo.
+#
+# El job corre en el runner normal (git y jq ya instalados) y lanza psql
+# desde la imagen oficial postgres:latest vía docker, para que el cliente
+# siempre esté actualizado.
+#
+# Requiere 1 secreto en Settings → Secrets and variables → Actions:
+#   DATABASE_URL - Conexión "Session pooler" de Supabase (Connect → URI)
+#                  (los runners de GitHub no soportan IPv6: NO usar la conexión directa)
+#
+# Restaurar: node scripts/json-to-sql.mjs backup/watchlog-AAAA-MM-DD-<tipo>.json
+#            → pegar el SQL generado en el SQL Editor de Supabase
+
+on:
+  schedule:
+    - cron: '0 3 1,16 * *' # días 1 y 16 de cada mes (~cada 15 días), 03:00 UTC
+  workflow_dispatch: # ejecución manual desde la pestaña Actions
+
+permissions:
+  contents: write # para poder hacer commit de los backups
+
+concurrency:
+  group: backup-database
+  cancel-in-progress: false
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Generar backups JSON (películas, series, libros)
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: |
+          set -euo pipefail
+          if [ -z "$DATABASE_URL" ]; then
+            echo "::error::Falta el secreto DATABASE_URL"
+            exit 1
+          fi
+
+          DATE=$(date -u +%F)
+          mkdir -p backup
+
+          dump() {
+            local table="$1" tipo="$2"
+            local file="backup/watchlog-$DATE-$tipo.json"
+            local json
+            # json_agg sobre la tabla entera; si está vacía, psql imprime
+            # una línea en blanco → normalizamos a []
+            json=$(docker run --rm -e DATABASE_URL -e TABLE="$table" postgres:latest \
+              sh -c 'psql "$DATABASE_URL" -At -v ON_ERROR_STOP=1 -c "SELECT json_agg(t ORDER BY t.id) FROM $TABLE t;"')
+            if [ -z "$json" ] || [ "$json" = "null" ]; then
+              json='[]'
+            fi
+            # jq valida el JSON y lo deja indentado y legible
+            printf '%s\n' "$json" | jq --indent 2 . > "$file"
+            if ! jq -e 'type == "array"' "$file" > /dev/null; then
+              echo "::error::El backup de $table no es un array JSON válido"
+              exit 1
+            fi
+            local size count
+            size=$(stat -c %s "$file")
+            count=$(jq length "$file")
+            echo "$table -> $file ($size bytes, $count registros)"
+          }
+
+          dump movies peliculas
+          dump series series
+          dump books libros
+
+      - name: Subir al repo
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add backup/
+          if git diff --cached --quiet; then
+            echo "No hay cambios: los backups de hoy ya están subidos"
+            exit 0
+          fi
+          git commit -m "backup: $(date -u +%F) (peliculas, series, libros) [skip ci]"
+          git pull --rebase origin main
+          git push origin HEAD:main
+          echo "Backups subidos al repo"

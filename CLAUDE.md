@@ -19,8 +19,9 @@ Copy `.env.example` to `.env` and fill in:
 - `VITE_SUPABASE_URL` — Supabase project URL
 - `VITE_SUPABASE_ANON_KEY` — Supabase anonymous key
 - `VITE_TMDB_API_KEY` — The Movie Database API key
-- `VITE_AUTH_TOKEN` — App access token (validated server-side against `valid_tokens` table)
 - `VITE_GOOGLE_BOOKS_API_KEY` — (Optional) Google Books API key for better rate limits
+
+Authentication uses Supabase Auth (email + password) — there is no auth token env var.
 
 ### Google Books API Key (Optional)
 
@@ -51,9 +52,10 @@ Required variables for production:
 VITE_SUPABASE_URL = <your-supabase-url>
 VITE_SUPABASE_ANON_KEY = <your-supabase-anon-key>
 VITE_TMDB_API_KEY = <your-tmdb-api-key>
-VITE_AUTH_TOKEN = <your-auth-token>
 VITE_GOOGLE_BOOKS_API_KEY = <your-google-books-api-key> (optional)
 ```
+
+If `VITE_AUTH_TOKEN` is still defined in Netlify, remove it and redeploy: the app no longer uses it (and anything `VITE_`-prefixed is public in the bundle).
 
 **Important:** Variables prefixed with `VITE_` are embedded into the client bundle at build time. Never commit actual values to git — use Netlify's dashboard instead.
 
@@ -64,7 +66,7 @@ netlify env:set VITE_GOOGLE_BOOKS_API_KEY "your-key-here"
 
 ## Architecture
 
-**WatchLog** is a React 19 + Vite 7 SPA for managing a personal library of movies, TV series, and books. Tailwind CSS is loaded via CDN (no PostCSS/build step for styles).
+**WatchLog** is a React 19 + Vite 7 SPA for managing a personal library of movies, TV series, and books. Tailwind CSS is compiled at build time via PostCSS; design tokens live in `tailwind.config.js`.
 
 ### Data flow
 
@@ -75,7 +77,7 @@ App.jsx (smart container — all global state lives here)
   └── Shared UI (components/shared/, components/common/)
 ```
 
-`App.jsx` (~53 KB) is intentionally large: it owns all state (items, filters, pagination, auth), fetches data, and passes handlers down as props. Child components are mostly stateless.
+`src/app.jsx` (~60 KB) is intentionally large: it owns all state (items, filters, pagination, auth, toasts), fetches data, and passes handlers down as props. Child components are mostly stateless.
 
 ### API layer (`src/api/`)
 
@@ -88,17 +90,20 @@ App.jsx (smart container — all global state lives here)
 
 ### Auth
 
-Token-based — `src/auth/useAuth.js` manages a token stored in `localStorage`. The token is validated against the `valid_tokens` Supabase table. `LoginModal.jsx` handles the UI.
+Supabase Auth (email + password) — `src/auth/useAuth.js` wraps `supabase.auth` (signIn/signOut; no sign-up in the frontend, accounts come from the Supabase dashboard) and mirrors the session user into state; the session JWT lives in localStorage and is attached by the Supabase client. `LoginModal.jsx` handles the UI and only appears when a write is attempted (`requireAuth` in `app.jsx` queues the pending action and opens it). **Reads are public**: `SELECT` policies on `movies`/`series`/`books` are `USING (TRUE)` (see section 4 of `SUPABASE_SETUP.sql`), so the app browses without a session; `INSERT`/`UPDATE`/`DELETE` still require `auth.uid()`. There is no shared token.
 
 ### Database schema
 
-Defined in `SUPABASE_SETUP.sql`. Key tables: `movies`, `series`, `books`, `statuses`, `valid_tokens`. Ratings are constrained to 0.5–5.0 in 0.5 increments. All three content tables share the same status vocabulary via a `statuses` FK.
+Defined in `SUPABASE_SETUP.sql`. Key tables: `movies`, `series`, `books`, `status`. Ratings are constrained to 0.5–5.0 in 0.5 increments. All three content tables share the same status vocabulary via a `status` FK.
 
 ### Styling conventions
 
-- Tailwind CSS utility classes throughout (no CSS modules or styled-components)
-- Shared button/element class strings centralized in `src/styles/buttonStyles.js` — use these instead of repeating class strings
-- Responsive mobile-first design; index.html includes mobile-specific CSS to prevent input zoom (font-size 16px)
+- Tailwind CSS utility classes throughout (no CSS modules or styled-components); semantic tokens (`ink`, `paper`, `accent`, `danger`, `font-display`, `xs` breakpoint) are defined in `tailwind.config.js`
+- Shared button/input/element class strings centralized in `src/styles/buttonStyles.js` (`BUTTON_STYLES`, `INPUT_STYLES`, `ELEMENT_STYLES`) — use these instead of repeating class strings
+- Shared UI primitives in `src/components/common/`: `Modal` (Escape + focus trap), `Poster`, `StarRating` (accessible slider), `Skeleton`, `EmptyState`, `ErrorBanner`, `ToastStack`
+- User feedback goes through the `notify()` toast in `app.jsx` — no `alert()`; icons come from `lucide-react`, avoid emoji as icons
+- Every interactive element needs a `focus-visible` ring; icon-only buttons need `aria-label`
+- Mobile-first responsive design; controls use `text-base sm:text-*` so iOS does not zoom on focus
 
 ## Code Style
 
