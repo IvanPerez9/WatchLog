@@ -74,9 +74,11 @@ Aplicación web para gestionar tu biblioteca de películas, series y libros. Tra
 - 📥 **Exporta datos** - Descarga tu biblioteca como CSV o JSON
 
 ### Interfaz
-- 📱 **Responsive design** - Móvil, tablet y desktop
+- 📱 **Responsive design** - Móvil, tablet y desktop (rejilla de dos columnas desde 420px)
 - ⚡ **Ultra rápido** - Construido con Vite
-- 🌙 **Tema oscuro** - Fácil para la vista
+- 🌙 **Tema oscuro** - Paleta "Marquesina": superficies carbón cálido, un único acento ámbar/dorado, alertas coral y títulos con tipografía serif
+- ♿ **Accesible por defecto** - Rating con teclado, botones icono etiquetados, anillos `focus-visible`, modales accesibles (Esc + trampa de foco)
+- 🎨 **Estados consistentes** - Skeletons de carga, estados vacíos con CTA, banner de error con reintento y notificaciones toast
 
 ## 📋 Requisitos
 
@@ -196,10 +198,10 @@ Estas acciones abren primero el diálogo de inicio de sesión:
 | Capa | Tecnología | Propósito |
 |------|-----------|----------|
 | Frontend | React + Vite | UI interactiva |
-| Estilos | Tailwind CSS | Styling responsivo |
+| Estilos | Tailwind CSS + tokens de diseño | Styling responsivo y theming |
 | Iconos | Lucide React | Icons modernos |
 | Backend | Supabase | PostgreSQL + API REST |
-| Datos externos | TMDB API | Info películas |
+| Datos externos | TMDB API / Google Books API | Metadata de películas, series y libros |
 | Auth | Supabase Auth (email + contraseña) | Seguridad |
 
 ## 📁 Estructura
@@ -213,33 +215,42 @@ watchlog/
 │   ├── api/
 │   │   ├── supabase.js            # Cliente REST Supabase
 │   │   ├── supabase-client.js     # Instancia cliente Supabase
-│   │   └── tmdb.js                # Cliente TMDB API
+│   │   ├── tmdb.js                # Cliente TMDB API
+│   │   └── googlebooks.js         # Cliente Google Books API
 │   ├── auth/
-│   │   ├── useAuth.js             # Hook autenticación
-│   │   └── LoginModal.jsx         # Componente modal login
+│   │   └── useAuth.js             # Hook autenticación
 │   ├── components/
+│   │   ├── auth/
+│   │   │   └── LoginModal.jsx     # Componente modal login
 │   │   ├── common/                # Componentes reutilizables
-│   │   │   ├── StarRating.jsx
-│   │   │   └── PosterImage.jsx
+│   │   │   ├── EmptyState.jsx     # Estado vacío / sin resultados
+│   │   │   ├── ErrorBanner.jsx    # Error inline con reintento
+│   │   │   ├── Modal.jsx          # Modal accesible compartido
+│   │   │   ├── Poster.jsx         # Póster con fallback + eliminar
+│   │   │   ├── Skeleton.jsx       # Skeletons de tarjeta / rejilla
+│   │   │   ├── StarRating.jsx     # Rating accesible 0.5–5
+│   │   │   └── ToastStack.jsx     # Notificaciones éxito / error
 │   │   ├── movies/                # Componentes específicos películas
 │   │   │   └── MovieCard.jsx
 │   │   ├── series/                # Componentes específicos series
 │   │   │   └── SeriesCard.jsx
 │   │   ├── books/                 # Componentes específicos libros
 │   │   │   └── BookCard.jsx
-│   │   ├── shared/                # Componentes UI compartidos
-│   │   │   ├── AddItemForm.jsx
-│   │   │   ├── Filters.jsx
-│   │   │   ├── Stats.jsx
-│   │   │   └── Export.jsx
+│   │   └── shared/                # Componentes UI compartidos
+│   │       ├── AddItemForm.jsx
+│   │       ├── Filters.jsx
+│   │       ├── Stats.jsx
+│   │       └── Export.jsx
 │   ├── styles/
-│   │   └── buttonStyles.js        # Constantes estilos botones
+│   │   └── buttonStyles.js        # Tokens y variantes de botones/inputs
 │   └── utils/
 │       ├── ratingUtils.js
 │       ├── exportUtils.js
+│       ├── sortUtils.js
 │       └── dateUtils.js
 ├── public/
 ├── index.html
+├── tailwind.config.js             # Tokens de diseño (colores, fuentes, breakpoints)
 ├── package.json
 ├── vite.config.js
 ├── .env.example
@@ -261,6 +272,28 @@ npm run preview  # Vista previa del build
 El archivo `.env` debe estar en `.gitignore` (no commitear nunca).
 
 Usar `.env.example` como referencia para nuevos contribuidores.
+
+### Sistema de diseño
+
+Todos los colores, tipografías, radios y sombras se definen una sola vez en `tailwind.config.js` y se consumen mediante tokens semánticos:
+
+| Token | Valor | Uso |
+|---|---|---|
+| `ink-900` / `ink-800` / `ink-700` | `#0e0e0c` / `#181816` / `#24231f` | Fondo de página, superficies, controles |
+| `accent-400` | `#e8b04b` | Acento único (ámbar marquesina): acciones primarias, activo, estrellas, progreso, anillos de foco |
+| `danger-500` | `#ff6b57` | Errores, alertas y acciones destructivas |
+| `paper` | `#f2eee3` | Texto principal (blanco cálido) |
+| `font-display` | pila serif del sistema | Marca y títulos de tarjetas |
+| breakpoint `xs` | `420px` | Rejilla de dos columnas en móvil |
+
+Convenciones:
+
+- Usar `BUTTON_STYLES`, `INPUT_STYLES` y `ELEMENT_STYLES` de `src/styles/buttonStyles.js` en vez de hardcodear clases de botones e inputs.
+- Todo elemento interactivo debe tener anillo `focus-visible` (ya incluido en los estilos compartidos).
+- El feedback al usuario pasa por la pila de toasts (`notify` en `src/app.jsx`) — nunca `alert()`.
+- Estados de carga con skeletons (`GridSkeleton`), errores con `ErrorBanner` y reintento, y vacíos con `EmptyState` y CTA.
+- Los modales usan el componente `Modal` compartido (Esc para cerrar, trampa de foco, clic en backdrop) y los botones solo-icono siempre llevan `aria-label`.
+- Los iconos vienen de `lucide-react`; evitar emojis como iconos.
 
 ### Backups de la base de datos
 
@@ -324,7 +357,7 @@ Ver [LICENSE](LICENSE) para más detalles.
 - [x] UI consistente entre películas y series
 - [x] Ordenamiento por actualizaciones recientes (por `updated_at`)
 - [x] Mostrar "Actualizado hace X horas" en las tarjetas (usando `updated_at`)
-- [x] Spinners de carga durante la obtención de datos
+- [x] Skeletons de carga durante la obtención de datos
 
 ### Fase 4 - Soporte para Libros ✅
 - [x] Tabla separada `books` en la base de datos
@@ -332,6 +365,14 @@ Ver [LICENSE](LICENSE) para más detalles.
 - [x] Componente de libro con autor/ISBN y páginas
 - [x] Búsqueda por ISBN (búsqueda y obtención de metadata)
 - [x] Gestión de libros (añadir, editar, eliminar, calificar)
+
+### Renovación de diseño y UX ✅
+- [x] Tokens de diseño (paleta, tipografía, breakpoints) en `tailwind.config.js`
+- [x] Jerarquía con una sola acción principal y estilos unificados de botones/inputs
+- [x] Sustituido el spinner por skeletons de tarjetas
+- [x] Notificaciones toast, banner de error con reintento y estados vacíos con CTA
+- [x] Modal accesible, slider de rating con teclado y botones icono etiquetados
+- [x] Breakpoint `xs` responsive y acciones de eliminar accesibles en móvil
 
 ### Fase 5 - Características Avanzadas
 - [ ] Listas personalizadas y colecciones
@@ -343,6 +384,6 @@ Ver [LICENSE](LICENSE) para más detalles.
 
 <div align="center">
 
-[⬆️ Volver al inicio](#watchlog---movie-tracker)
+[⬆️ Volver al inicio](#ivans-watchlog)
 
 </div>

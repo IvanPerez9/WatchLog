@@ -1,11 +1,12 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8">
+  <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
   <title>Ivan's WatchLog</title>
   <meta name="description" content="Ivan's personal log of movies, TV series and books: what I've watched, what I'm watching and how I rated it.">
-  <meta name="theme-color" content="#0f172a">
+  <meta name="color-scheme" content="dark">
+  <meta name="theme-color" content="#0e0e0c">
 
   <!-- Open Graph / Twitter (al compartir el enlace sale la tarjeta) -->
   <meta property="og:type" content="website">
@@ -22,7 +23,7 @@
   <link rel="preconnect" href="https://api.themoviedb.org" crossorigin>
   <link rel="preconnect" href="https://image.tmdb.org">
   <link rel="dns-prefetch" href="https://image.tmdb.org">
-  
+
   <!-- Custom styles for mobile optimization -->
   <style>
     body, html {
@@ -32,17 +33,12 @@
       -webkit-font-smoothing: antialiased;
       -moz-osx-font-smoothing: grayscale;
     }
-    
-    /* Prevent zoom on input focus for iOS */
-    input, select, textarea {
-      font-size: 16px !important;
-    }
-    
+
     /* Smooth scrolling */
     html {
       scroll-behavior: smooth;
     }
-    
+
     /* Prevent text selection issues on mobile */
     button, input[type="button"], input[type="submit"] {
       -webkit-user-select: none;
@@ -54,7 +50,7 @@
   <!-- Este div es donde React "monta" toda la aplicación -->
   <!-- Es como el main() en Java, el punto de entrada -->
   <div id="root"></div>
-  
+
   <!-- Vite inyecta automáticamente el JavaScript compilado aquí -->
   <script type="module" src="/src/index.jsx"></script>
 </body>

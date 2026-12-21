@@ -66,7 +66,7 @@ netlify env:set VITE_GOOGLE_BOOKS_API_KEY "your-key-here"
 
 ## Architecture
 
-**WatchLog** is a React 19 + Vite 7 SPA for managing a personal library of movies, TV series, and books. Tailwind CSS is loaded via CDN (no PostCSS/build step for styles).
+**WatchLog** is a React 19 + Vite 7 SPA for managing a personal library of movies, TV series, and books. Tailwind CSS is compiled at build time via PostCSS; design tokens live in `tailwind.config.js`.
 
 ### Data flow
 
@@ -77,7 +77,7 @@ App.jsx (smart container — all global state lives here)
   └── Shared UI (components/shared/, components/common/)
 ```
 
-`App.jsx` (~53 KB) is intentionally large: it owns all state (items, filters, pagination, auth), fetches data, and passes handlers down as props. Child components are mostly stateless.
+`src/app.jsx` (~60 KB) is intentionally large: it owns all state (items, filters, pagination, auth, toasts), fetches data, and passes handlers down as props. Child components are mostly stateless.
 
 ### API layer (`src/api/`)
 
@@ -98,9 +98,12 @@ Defined in `SUPABASE_SETUP.sql`. Key tables: `movies`, `series`, `books`, `statu
 
 ### Styling conventions
 
-- Tailwind CSS utility classes throughout (no CSS modules or styled-components)
-- Shared button/element class strings centralized in `src/styles/buttonStyles.js` — use these instead of repeating class strings
-- Responsive mobile-first design; index.html includes mobile-specific CSS to prevent input zoom (font-size 16px)
+- Tailwind CSS utility classes throughout (no CSS modules or styled-components); semantic tokens (`ink`, `paper`, `accent`, `danger`, `font-display`, `xs` breakpoint) are defined in `tailwind.config.js`
+- Shared button/input/element class strings centralized in `src/styles/buttonStyles.js` (`BUTTON_STYLES`, `INPUT_STYLES`, `ELEMENT_STYLES`) — use these instead of repeating class strings
+- Shared UI primitives in `src/components/common/`: `Modal` (Escape + focus trap), `Poster`, `StarRating` (accessible slider), `Skeleton`, `EmptyState`, `ErrorBanner`, `ToastStack`
+- User feedback goes through the `notify()` toast in `app.jsx` — no `alert()`; icons come from `lucide-react`, avoid emoji as icons
+- Every interactive element needs a `focus-visible` ring; icon-only buttons need `aria-label`
+- Mobile-first responsive design; controls use `text-base sm:text-*` so iOS does not zoom on focus
 
 ## Code Style
 

@@ -78,9 +78,11 @@ Web application to manage your movies, series and books library. Track watched/r
 - 📥 **Export Data** - Download library as CSV or JSON
 
 ### Interface
-- 📱 **Responsive Design** - Mobile, tablet and desktop
+- 📱 **Responsive Design** - Mobile, tablet and desktop (two-column grid from 420px)
 - ⚡ **Ultra Fast** - Built with Vite
-- 🌙 **Dark Theme** - Easy on the eyes
+- 🌙 **Dark Theme** - "Marquesina" palette: warm charcoal surfaces, a single amber/brass accent, coral alerts and serif display headings
+- ♿ **Accessible by default** - Keyboard-friendly star rating, labelled icon buttons, focus-visible rings, accessible modals (Esc + focus trap)
+- 🎨 **Consistent states** - Skeleton loading grid, empty states with CTA, error banner with retry and toast notifications
 
 ## 📋 Requirements
 
@@ -200,10 +202,10 @@ These actions open the sign-in dialog first:
 | Layer | Technology | Purpose |
 |-------|-----------|---------|
 | Frontend | React + Vite | Interactive UI |
-| Styles | Tailwind CSS | Responsive styling |
+| Styles | Tailwind CSS + design tokens | Responsive styling and theming |
 | Icons | Lucide React | Modern icons |
 | Backend | Supabase | PostgreSQL + REST API |
-| External Data | TMDB API | Movie information |
+| External Data | TMDB API / Google Books API | Movies, series and books metadata |
 | Auth | Supabase Auth (email + password) | Security |
 
 ## 📁 Project Structure
@@ -217,33 +219,42 @@ watchlog/
 │   ├── api/
 │   │   ├── supabase.js            # Supabase REST client
 │   │   ├── supabase-client.js     # Supabase client instance
-│   │   └── tmdb.js                # TMDB API client
+│   │   ├── tmdb.js                # TMDB API client
+│   │   └── googlebooks.js         # Google Books API client
 │   ├── auth/
-│   │   ├── useAuth.js             # Authentication hook
-│   │   └── LoginModal.jsx         # Login modal component
+│   │   └── useAuth.js             # Authentication hook
 │   ├── components/
+│   │   ├── auth/
+│   │   │   └── LoginModal.jsx     # Login modal component
 │   │   ├── common/                # Reusable components
-│   │   │   ├── StarRating.jsx
-│   │   │   └── PosterImage.jsx
+│   │   │   ├── EmptyState.jsx     # Empty / no-results state
+│   │   │   ├── ErrorBanner.jsx    # Inline error with retry
+│   │   │   ├── Modal.jsx          # Accessible modal shell
+│   │   │   ├── Poster.jsx         # Poster with fallback + delete action
+│   │   │   ├── Skeleton.jsx       # Card / grid loading skeletons
+│   │   │   ├── StarRating.jsx     # Accessible 0.5–5 rating control
+│   │   │   └── ToastStack.jsx     # Success / error notifications
 │   │   ├── movies/                # Movie-specific components
 │   │   │   └── MovieCard.jsx
 │   │   ├── series/                # Series-specific components
 │   │   │   └── SeriesCard.jsx
 │   │   ├── books/                 # Book-specific components
 │   │   │   └── BookCard.jsx
-│   │   ├── shared/                # Shared UI components
-│   │   │   ├── AddItemForm.jsx
-│   │   │   ├── Filters.jsx
-│   │   │   ├── Stats.jsx
-│   │   │   └── Export.jsx
+│   │   └── shared/                # Shared UI components
+│   │       ├── AddItemForm.jsx
+│   │       ├── Filters.jsx
+│   │       ├── Stats.jsx
+│   │       └── Export.jsx
 │   ├── styles/
-│   │   └── buttonStyles.js        # Button styling constants
+│   │   └── buttonStyles.js        # Button / input tokens and variants
 │   └── utils/
 │       ├── ratingUtils.js
 │       ├── exportUtils.js
+│       ├── sortUtils.js
 │       └── dateUtils.js
 ├── public/
 ├── index.html
+├── tailwind.config.js             # Design tokens (colors, fonts, breakpoints)
 ├── package.json
 ├── vite.config.js
 ├── .env.example
@@ -263,6 +274,28 @@ npm run preview  # Build preview
 ### Environment variables in development
 
 Use `.env.example` as reference for new contributors.
+
+### Design system
+
+All colours, typography, radii and shadows are defined once in `tailwind.config.js` and used through semantic tokens:
+
+| Token | Value | Use |
+|---|---|---|
+| `ink-900` / `ink-800` / `ink-700` | `#0e0e0c` / `#181816` / `#24231f` | Page background, surfaces, controls |
+| `accent-400` | `#e8b04b` | Single accent (marquee amber): primary actions, active state, stars, progress, focus rings |
+| `danger-500` | `#ff6b57` | Errors, alerts and destructive actions |
+| `paper` | `#f2eee3` | Main text (warm off-white) |
+| `font-display` | system serif stack | Brand and card titles |
+| `xs` breakpoint | `420px` | Two-column card grid on mobile |
+
+Conventions:
+
+- Use `BUTTON_STYLES`, `INPUT_STYLES` and `ELEMENT_STYLES` from `src/styles/buttonStyles.js` instead of hardcoding button and input classes.
+- Every interactive element must have a visible `focus-visible` ring (already included in the shared styles).
+- User feedback goes through the toast stack (`notify` in `src/app.jsx`) — never `alert()`.
+- Loading states use skeletons (`GridSkeleton`), errors use `ErrorBanner` with retry, and empty states use `EmptyState` with a CTA.
+- Modals use the shared `Modal` component (Escape to close, focus trap, backdrop click) and icon-only buttons always carry an `aria-label`.
+- Icons come from `lucide-react`; avoid emoji as icons.
 
 ### Database backups
 
@@ -314,7 +347,7 @@ See [LICENSE](LICENSE.md) for more details.
 - [x] Consistent UI between movies and series
 - [x] Recent updates sorting (by `updated_at`)
 - [x] Display "Updated X hours ago" on cards (using `updated_at`)
-- [x] Loading spinners during data fetch
+- [x] Skeleton loading states during data fetch
 
 ### Phase 4 - Books Support ✅
 - [x] Separate `books` table in database
@@ -322,6 +355,14 @@ See [LICENSE](LICENSE.md) for more details.
 - [x] Book card component with author/ISBN and pages
 - [x] ISBN search capability (search and metadata lookup)
 - [x] Books management (add, edit, delete, rate)
+
+### Design & UX refresh ✅
+- [x] Design tokens (palette, typography, breakpoints) in `tailwind.config.js`
+- [x] Single primary action hierarchy and unified button/input styles
+- [x] Replaced spinner with card skeletons
+- [x] Toast notifications, error banner with retry, empty states with CTA
+- [x] Accessible modal, keyboard rating slider and labelled icon buttons
+- [x] Responsive `xs` breakpoint and mobile-friendly delete actions
 
 ### Phase 5 - Advanced Features
 - [ ] Custom lists and collections
@@ -333,6 +374,6 @@ See [LICENSE](LICENSE.md) for more details.
 
 <div align="center">
 
-[⬆️ Back to top](#watchlog---movie-tracker)
+[⬆️ Back to top](#ivans-watchlog)
 
 </div>

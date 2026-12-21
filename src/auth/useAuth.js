@@ -17,16 +17,13 @@ export const useAuth = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Limpieza: el token del sistema anterior ya no se usa
     localStorage.removeItem('accessToken');
 
-    // Restaurar sesión existente
     supabase.auth.getSession().then(({ data }) => {
       setUser(data.session?.user ?? null);
       setLoading(false);
     });
 
-    // Escuchar cambios de sesión (login, logout, refresh)
     const { data: subscription } = supabase.auth.onAuthStateChange(
       (_event, session) => {
         setUser(session?.user ?? null);
@@ -49,7 +46,6 @@ export const useAuth = () => {
       if (error) throw error;
       return null;
     } catch (error) {
-      alert('Error: ' + error.message);
       return error;
     }
   };
@@ -58,8 +54,9 @@ export const useAuth = () => {
     try {
       const { error } = await supabase.auth.signOut();
       if (error) throw error;
+      return null;
     } catch (error) {
-      alert('Error signing out: ' + error.message);
+      return error;
     }
   };
 

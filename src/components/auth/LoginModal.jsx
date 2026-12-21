@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
-import { X } from 'lucide-react';
-import { BUTTON_STYLES } from '../../styles/buttonStyles.js';
+import { AlertTriangle, Loader2 } from 'lucide-react';
+import { BUTTON_STYLES, INPUT_STYLES } from '../../styles/buttonStyles.js';
+import Modal from '../common/Modal.jsx';
 
 /**
  * LoginModal Component
@@ -10,20 +11,14 @@ import { BUTTON_STYLES } from '../../styles/buttonStyles.js';
  *
  * La app se puede navegar sin sesión; este modal solo aparece cuando
  * el usuario intenta una acción de escritura (crear/editar/borrar).
- *
- * Props:
- *   show      - mostrar u ocultar
- *   onSignIn  - async (email, password)
- *   onClose    - cerrar el modal (siempre disponible)
  */
-const LoginModal = ({ show, onSignIn, onClose }) => {
+const LoginModal = ({ show, onSignIn, onClose, error = null }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
-  if (!show) return null;
-
-  const handleSubmit = async () => {
+  const handleSubmit = async (e) => {
+    e?.preventDefault();
     if (submitting) return;
     setSubmitting(true);
     try {
@@ -34,61 +29,71 @@ const LoginModal = ({ show, onSignIn, onClose }) => {
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-3">
-      <div className="bg-slate-800 rounded-lg p-4 sm:p-6 md:p-8 w-full max-w-md">
-        <div className="flex justify-between items-start sm:items-center mb-4 sm:mb-6 gap-4">
-          <h2 className="text-lg sm:text-xl font-semibold text-white">Sign in to Ivan's WatchLog</h2>
-          <button
-            onClick={onClose}
-            className="text-slate-400 hover:text-white transition flex-shrink-0"
+    <Modal open={show} onClose={onClose} title="Sign in to Ivan's WatchLog">
+      <form onSubmit={handleSubmit} className="space-y-4" noValidate>
+        {error && (
+          <div
+            role="alert"
+            className="flex items-start gap-2.5 rounded-lg border border-danger-500/60 bg-danger-500/10 px-3 py-2.5 text-sm text-paper"
           >
-            <X size={20} className="sm:w-6 sm:h-6" />
-          </button>
-        </div>
+            <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-danger-400" aria-hidden="true" />
+            <span>{error}</span>
+          </div>
+        )}
 
-        <div className="space-y-3 sm:space-y-4">
+        <div>
+          <label htmlFor="login-email" className="mb-1.5 block text-xs font-semibold text-paper-dim">
+            Email
+          </label>
           <input
+            id="login-email"
             type="email"
-            placeholder="Email"
+            placeholder="you@example.com"
             value={email}
             autoComplete="email"
             onChange={(e) => setEmail(e.target.value)}
-            className="w-full bg-slate-700 text-white p-2 sm:p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+            className={`${INPUT_STYLES} py-2.5`}
           />
+        </div>
+
+        <div>
+          <label htmlFor="login-password" className="mb-1.5 block text-xs font-semibold text-paper-dim">
+            Password
+          </label>
           <input
+            id="login-password"
             type="password"
-            placeholder="Password"
+            placeholder="••••••••"
             value={password}
             autoComplete="current-password"
             onChange={(e) => setPassword(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') handleSubmit();
-            }}
-            className="w-full bg-slate-700 text-white p-2 sm:p-3 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 text-sm"
+            className={`${INPUT_STYLES} py-2.5`}
           />
-
-          <div className="flex gap-2 flex-col sm:flex-row">
-            <button
-              onClick={handleSubmit}
-              disabled={submitting}
-              className={`${BUTTON_STYLES.primary_lg} text-center disabled:opacity-60`}
-            >
-              {submitting ? 'Wait...' : 'Sign In'}
-            </button>
-            <button
-              onClick={onClose}
-              className="px-3 sm:px-4 py-2 sm:py-3 bg-slate-600 hover:bg-slate-700 text-white rounded-lg transition text-sm flex-1 sm:flex-none text-center"
-            >
-              Cancel
-            </button>
-          </div>
         </div>
 
-        <p className="text-slate-400 text-xs mt-3 sm:mt-4 text-center">
-          Your session is stored securely on this device
-        </p>
-      </div>
-    </div>
+        <div className="flex flex-col sm:flex-row gap-2 pt-1">
+          <button
+            type="submit"
+            disabled={submitting}
+            className={BUTTON_STYLES.primary_lg}
+          >
+            {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+            {submitting ? 'Signing in...' : 'Sign In'}
+          </button>
+          <button
+            type="button"
+            onClick={onClose}
+            className={`${BUTTON_STYLES.secondary} sm:flex-none flex-1 py-2.5 sm:py-3`}
+          >
+            Cancel
+          </button>
+        </div>
+      </form>
+
+      <p className="text-paper-muted text-xs mt-4 text-center">
+        Your session is stored securely on this device
+      </p>
+    </Modal>
   );
 };
 

@@ -1,5 +1,6 @@
 import React from 'react';
 import { Search, Star, Film, X, ArrowUpDown } from 'lucide-react';
+import { INPUT_STYLES } from '../../styles/buttonStyles.js';
 
 const SEARCH_HINTS = {
   movies: [
@@ -24,8 +25,11 @@ const SEARCH_PLACEHOLDERS = {
   books: 'Search by title, author or ISBN...',
 };
 
-const Filters = ({ 
-  searchTerm, 
+const SELECT_STYLES =
+  'bg-ink-700 border border-ink-600 text-paper px-2 sm:px-3 py-2 rounded-lg text-base sm:text-sm hover:bg-ink-600 transition focus:outline-none focus:border-accent-400 focus:ring-2 focus:ring-accent-400/40 flex-1 sm:flex-none';
+
+const Filters = ({
+  searchTerm,
   onSearchChange,
   minRating = 0,
   onMinRatingChange,
@@ -40,37 +44,42 @@ const Filters = ({
   const hints = SEARCH_HINTS[viewMode] || SEARCH_HINTS.movies;
 
   return (
-    <div className="bg-slate-800 rounded-lg p-3 sm:p-4 md:p-6">
+    <section className="bg-ink-800 border border-ink-700 rounded-xl p-3 sm:p-4 md:p-5" aria-label="Search and filters">
       <div className="flex flex-col gap-3 sm:gap-4">
         {/* First row: Search */}
         <div className="flex flex-col gap-1.5">
           <div className="relative flex-1 w-full">
-            <Search className="absolute left-3 top-2.5 sm:top-3.5 w-4 sm:w-5 h-4 sm:h-5 text-slate-400 flex-shrink-0" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 sm:w-5 h-4 sm:h-5 text-paper-muted pointer-events-none" aria-hidden="true" />
+            <label htmlFor="library-search" className="sr-only">
+              Search library
+            </label>
             <input
+              id="library-search"
               type="text"
               value={searchTerm}
               onChange={(e) => onSearchChange(e.target.value)}
               placeholder={SEARCH_PLACEHOLDERS[viewMode]}
-              className="w-full bg-slate-700 text-white pl-9 sm:pl-10 pr-9 sm:pr-10 py-2 sm:py-3 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-sm sm:text-base"
+              className={`${INPUT_STYLES} pl-9 sm:pl-10 pr-10 py-2.5`}
             />
             {searchTerm && (
               <button
+                type="button"
                 onClick={() => onSearchChange('')}
-                className="absolute right-3 top-2.5 sm:top-3.5 text-slate-400 hover:text-white transition flex-shrink-0"
-                title="Clear search"
+                aria-label="Clear search"
+                className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-paper-muted hover:text-paper transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300"
               >
-                <X className="w-4 sm:w-5 h-4 sm:h-5" />
+                <X className="w-4 sm:w-5 h-4 sm:h-5" aria-hidden="true" />
               </button>
             )}
           </div>
           {/* Search hints */}
           <div className="flex items-center gap-1.5 flex-wrap px-1">
-            <span className="text-slate-400 text-xs">Search by:</span>
+            <span className="text-paper-muted text-xs">Search by:</span>
             {hints.map((hint, i) => (
               <span
                 key={i}
-                className="text-xs bg-slate-700 text-slate-300 px-2 py-0.5 rounded-full"
-                title={`Ej: ${hint.example}`}
+                className="text-xs bg-ink-700 text-paper-dim px-2 py-0.5 rounded-full"
+                title={`e.g. ${hint.example}`}
               >
                 {hint.label}
               </span>
@@ -79,31 +88,31 @@ const Filters = ({
         </div>
 
         {/* Second row: Filters */}
-        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 items-start sm:items-center flex-wrap">
+        <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 items-stretch sm:items-center flex-wrap">
           {/* Rating Filter */}
           {onMinRatingChange && (
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <Star className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-slate-400 flex-shrink-0" />
-              <label className="text-slate-300 text-xs sm:text-sm font-semibold whitespace-nowrap flex-shrink-0">
+              <Star className="w-4 h-4 text-paper-muted flex-shrink-0" aria-hidden="true" />
+              <label htmlFor="filter-min-rating" className="text-paper-dim text-xs sm:text-sm font-semibold whitespace-nowrap flex-shrink-0">
                 Min:
               </label>
               <select
+                id="filter-min-rating"
                 value={minRating}
                 onChange={(e) => onMinRatingChange(Number(e.target.value))}
-                aria-label="Minimum rating"
-                className="bg-slate-700 text-white px-2 sm:px-3 py-2 sm:py-3 rounded text-xs sm:text-sm hover:bg-slate-600 transition flex-1 sm:flex-none"
+                className={SELECT_STYLES}
               >
                 <option value={0}>All</option>
-                <option value={0.5}>⭐ 0.5+</option>
-                <option value={1}>⭐ 1+</option>
-                <option value={1.5}>⭐ 1.5+</option>
-                <option value={2}>⭐ 2+</option>
-                <option value={2.5}>⭐ 2.5+</option>
-                <option value={3}>⭐ 3+</option>
-                <option value={3.5}>⭐ 3.5+</option>
-                <option value={4}>⭐ 4+</option>
-                <option value={4.5}>⭐ 4.5+</option>
-                <option value={5}>⭐ 5</option>
+                <option value={0.5}>0.5+</option>
+                <option value={1}>1+</option>
+                <option value={1.5}>1.5+</option>
+                <option value={2}>2+</option>
+                <option value={2.5}>2.5+</option>
+                <option value={3}>3+</option>
+                <option value={3.5}>3.5+</option>
+                <option value={4}>4+</option>
+                <option value={4.5}>4.5+</option>
+                <option value={5}>5</option>
               </select>
             </div>
           )}
@@ -111,15 +120,15 @@ const Filters = ({
           {/* Genre Filter */}
           {onGenreChange && genres.length > 0 && (
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <Film className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-slate-400 flex-shrink-0" />
-              <label className="text-slate-300 text-xs sm:text-sm font-semibold whitespace-nowrap flex-shrink-0">
+              <Film className="w-4 h-4 text-paper-muted flex-shrink-0" aria-hidden="true" />
+              <label htmlFor="filter-genre" className="text-paper-dim text-xs sm:text-sm font-semibold whitespace-nowrap flex-shrink-0">
                 Genre:
               </label>
               <select
+                id="filter-genre"
                 value={selectedGenre || ''}
                 onChange={(e) => onGenreChange(e.target.value || null)}
-                aria-label="Filter by genre"
-                className="bg-slate-700 text-white px-2 sm:px-3 py-2 sm:py-3 rounded text-xs sm:text-sm hover:bg-slate-600 transition flex-1 sm:flex-none"
+                className={SELECT_STYLES}
               >
                 <option value="">All</option>
                 {genres.map((genre) => (
@@ -134,15 +143,15 @@ const Filters = ({
           {/* Sort */}
           {onSortChange && sortOptions.length > 0 && (
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <ArrowUpDown className="w-3.5 sm:w-4 h-3.5 sm:h-4 text-slate-400 flex-shrink-0" />
-              <label className="text-slate-300 text-xs sm:text-sm font-semibold whitespace-nowrap flex-shrink-0">
+              <ArrowUpDown className="w-4 h-4 text-paper-muted flex-shrink-0" aria-hidden="true" />
+              <label htmlFor="filter-sort" className="text-paper-dim text-xs sm:text-sm font-semibold whitespace-nowrap flex-shrink-0">
                 Sort:
               </label>
               <select
+                id="filter-sort"
                 value={sortBy}
                 onChange={(e) => onSortChange(e.target.value)}
-                aria-label="Sort by"
-                className="bg-slate-700 text-white px-2 sm:px-3 py-2 sm:py-3 rounded text-xs sm:text-sm hover:bg-slate-600 transition flex-1 sm:flex-none"
+                className={SELECT_STYLES}
               >
                 {sortOptions.map((option) => (
                   <option key={option.value} value={option.value}>
@@ -154,7 +163,7 @@ const Filters = ({
           )}
         </div>
       </div>
-    </div>
+    </section>
   );
 };
 
