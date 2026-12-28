@@ -18,19 +18,29 @@ import { supabase } from './supabase-client.js';
  * El servidor valida el JWT y aplica las políticas RLS con auth.uid().
  */
 const supabaseFetch = async (endpoint, options = {}) => {
-  const url = `${config.supabase.url}/rest/v1/${endpoint}`;
-  
-  // JWT de la sesión activa (Supabase Auth); sin sesión → clave anónima
-  const { data: authData } = await supabase.auth.getSession();
-  const bearer = authData.session?.access_token ?? config.supabase.anonKey;
+  const method = (options.method || 'GET').toUpperCase();
+  const isRead = method === 'GET';
+  let url = `${config.supabase.url}/rest/v1/${endpoint}`;
 
-  const headers = {
-    'apikey': config.supabase.anonKey,
-    'Authorization': `Bearer ${bearer}`,
-    'Content-Type': 'application/json',
-    'Prefer': 'return=representation',
-    ...options.headers,
-  };
+  let headers;
+  if (isRead) {
+    // Las lecturas son públicas: la clave anónima va en la query para que el
+    // navegador no tenga que hacer un preflight CORS en cada petición.
+    url += `${url.includes('?') ? '&' : '?'}apikey=${encodeURIComponent(config.supabase.anonKey)}`;
+    headers = { ...options.headers };
+  } else {
+    // JWT de la sesión activa (Supabase Auth); sin sesión → clave anónima
+    const { data: authData } = await supabase.auth.getSession();
+    const bearer = authData.session?.access_token ?? config.supabase.anonKey;
+
+    headers = {
+      'apikey': config.supabase.anonKey,
+      'Authorization': `Bearer ${bearer}`,
+      'Content-Type': 'application/json',
+      'Prefer': 'return=representation',
+      ...options.headers,
+    };
+  }
 
   const response = await fetch(url, {
     ...options,
@@ -56,10 +66,9 @@ export const moviesApi = {
    */
   getAll: async (page = 0, pageSize = 20, statusId = null) => {
     const from = page * pageSize;
-    const to = from + pageSize - 1;
-    
+
     // Construir query base con JOIN a status (INCLUYE rating, director, genres)
-    let query = `movies?select=id,title,year,poster_path,status_id,rating,director,genres,updated_at,status!inner(description)&order=updated_at.desc,id.desc`;
+    let query = `movies?select=id,title,year,poster_path,status_id,rating,director,genres,updated_at,status!inner(description)&order=updated_at.desc,id.desc&limit=${pageSize}&offset=${from}`;
     
     // Añadir filtro por status si es necesario
     if (statusId !== null) {
@@ -67,12 +76,7 @@ export const moviesApi = {
     }
     
     try {
-      // Hacer la petición con header Range para paginación
-      const result = await supabaseFetch(query, {
-        headers: {
-          'Range': `${from}-${to}`,
-        }
-      });
+      const result = await supabaseFetch(query);
 
       return result;
     } catch (error) {
@@ -144,10 +148,9 @@ export const seriesApi = {
    */
   getAll: async (page = 0, pageSize = 20, statusId = null) => {
     const from = page * pageSize;
-    const to = from + pageSize - 1;
-    
+
     // Construir query base con JOIN a status (INCLUYE rating, genres)
-    let query = `series?select=id,title,year,poster_path,status_id,rating,genres,total_seasons,current_season,updated_at,status!inner(description)&order=updated_at.desc,id.desc`;
+    let query = `series?select=id,title,year,poster_path,status_id,rating,genres,total_seasons,current_season,updated_at,status!inner(description)&order=updated_at.desc,id.desc&limit=${pageSize}&offset=${from}`;
     
     // Añadir filtro por status si es necesario
     if (statusId !== null) {
@@ -155,12 +158,7 @@ export const seriesApi = {
     }
     
     try {
-      // Hacer la petición con header Range para paginación
-      const result = await supabaseFetch(query, {
-        headers: {
-          'Range': `${from}-${to}`,
-        }
-      });
+      const result = await supabaseFetch(query);
 
       return result;
     } catch (error) {
@@ -232,18 +230,15 @@ export const booksApi = {
    */
   getAll: async (page = 0, pageSize = 20, statusId = null) => {
     const from = page * pageSize;
-    const to = from + pageSize - 1;
 
-    let query = `books?select=id,title,author,year,isbn,cover_path,status_id,rating,genres,total_pages,updated_at,status!inner(description)&order=updated_at.desc,id.desc`;
+    let query = `books?select=id,title,author,year,isbn,cover_path,status_id,rating,genres,total_pages,updated_at,status!inner(description)&order=updated_at.desc,id.desc&limit=${pageSize}&offset=${from}`;
 
     if (statusId !== null) {
       query += `&status_id=eq.${statusId}`;
     }
 
     try {
-      const result = await supabaseFetch(query, {
-        headers: { 'Range': `${from}-${to}` }
-      });
+      const result = await supabaseFetch(query);
       return result;
     } catch (error) {
       console.error('❌ Error en booksApi.getAll:', error);

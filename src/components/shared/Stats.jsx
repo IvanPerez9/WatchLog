@@ -26,6 +26,19 @@ const Stats = ({ movies, statuses, filterStatus = 'all', onFilterChange }) => {
     ? 'grid-cols-2 lg:grid-cols-4'
     : 'grid-cols-2 md:grid-cols-3 lg:grid-cols-3';
 
+  if (statuses.length === 0) {
+    return (
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-2 sm:gap-3 md:gap-4" aria-hidden="true">
+        {Array.from({ length: 4 }).map((_, index) => (
+          <div key={index} className="rounded-xl border border-ink-700 bg-ink-800 p-3 sm:p-4">
+            <div className="h-4 sm:h-5 w-16 rounded bg-ink-700" />
+            <div className="h-7 sm:h-8 w-10 rounded bg-ink-700" />
+          </div>
+        ))}
+      </div>
+    );
+  }
+
   return (
     <div className={`grid ${gridColsClass} gap-2 sm:gap-3 md:gap-4`}>
       {statuses.map((status) => {

@@ -56,7 +56,6 @@ const App = () => {
   
   // Pagination state
   const [currentPage, setCurrentPageInternal] = useState(pageFromURL);
-  const [totalMovies, setTotalMovies] = useState(0);
   const pageSize = 20;
 
   // Wrapper function to update page and URL
@@ -74,6 +73,7 @@ const App = () => {
   const [showExportModal, setShowExportModal] = useState(false);
   const [pendingAction, setPendingAction] = useState(null);
   const [shouldOpenAddMovieAfterLogin, setShouldOpenAddMovieAfterLogin] = useState(false);
+  const loadedViewsRef = useRef({ movies: false, series: false, books: false });
   const [fillingTMDB, setFillingTMDB] = useState(false);
   const [tmdbFillStatus, setTMDBFillStatus] = useState('');
   const [fillingIsbn, setFillingIsbn] = useState(false);
@@ -106,13 +106,11 @@ const App = () => {
   });
   const [series, setSeries] = useState([]);
   const [allSeries, setAllSeries] = useState([]);
-  const [totalSeries, setTotalSeries] = useState(0);
 
   // Books state (Phase 4)
   const [bookStatuses, setBookStatuses] = useState([]);
   const [books, setBooks] = useState([]);
   const [allBooks, setAllBooks] = useState([]);
-  const [totalBooks, setTotalBooks] = useState(0);
 
   // Orden de la lista: una preferencia por pestaña, persistida en localStorage
   const [sorts, setSorts] = useState(() => {
@@ -192,90 +190,21 @@ const App = () => {
     return () => clearTimeout(timer);
   }, [searchTerm]);
 
-  // Recargar películas/series/libros cuando cambia la página, el filtro o el modo de vista
-  useEffect(() => {
-    if (statuses.length > 0) {
-      if (viewMode === 'movies') {
-        loadMovies();
-        loadAllMovies();
-      } else if (viewMode === 'series') {
-        loadSeries();
-        loadAllSeries();
-      } else {
-        loadBooks();
-        loadAllBooks();
-      }
-    }
-  }, [currentPage, filterStatus, viewMode]);
-
-  /**
-   * Cargar series desde Supabase con paginación
-   */
-  const loadSeries = async () => {
-    try {
-      setLoading(true);
-      
-      const statusId = filterStatus === 'all' ? null : parseInt(filterStatus);
-      const data = await seriesApi.getAll(currentPage, pageSize, statusId);
-      
-      setSeries(data || []);
-      
-      // Obtener el total real de series
-      await loadSeriesTotalCount(statusId);
-    } catch (error) {
-      console.error('Error loading series:', error);
-      setLoadError('We could not load your series. Check your connection and try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   /**
    * Cargar TODAS las series sin paginación (para búsqueda y stats)
    */
   const loadAllSeries = async () => {
     try {
-      // Cargar TODAS sin paginación y sin filtro de status
       const data = await seriesApi.getAll(0, 10000, null);
       setAllSeries(data || []);
+      loadedViewsRef.current.series = true;
     } catch (error) {
       console.error('Error loading all series:', error);
       setLoadError('We could not load your series. Check your connection and try again.');
     }
   };
 
-  /**
-   * Obtener total de series (para calcular páginas)
-   */
-  const loadSeriesTotalCount = async (statusId = null) => {
-    try {
-      const data = await seriesApi.count(statusId);
-      const count = data?.[0]?.count ?? 0;
-      setTotalSeries(count);
-    } catch (error) {
-      console.error('Error loading total series count:', error);
-    }
-  };
-
   // ─── BOOKS LOADERS ────────────────────────────────────────────────────────
-
-  /**
-   * Cargar libros desde Supabase con paginación
-   */
-  const loadBooks = async () => {
-    try {
-      setLoading(true);
-      const statusId = filterStatus === 'all' ? null : parseInt(filterStatus);
-      const data = await booksApi.getAll(currentPage, pageSize, statusId);
-      setBooks(data || []);
-      await loadBooksTotalCount(statusId);
-    } catch (error) {
-      console.error('Error loading books:', error);
-      setLoadError('We could not load your books. Check your connection and try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
 
   /**
    * Cargar TODOS los libros sin paginación (para búsqueda y stats)
@@ -284,6 +213,7 @@ const App = () => {
     try {
       const data = await booksApi.getAll(0, 10000, null);
       setAllBooks(data || []);
+      loadedViewsRef.current.books = true;
     } catch (error) {
       console.error('Error loading all books:', error);
       setLoadError('We could not load your books. Check your connection and try again.');
@@ -291,41 +221,44 @@ const App = () => {
   };
 
   /**
-   * Obtener total de libros (para paginación)
+   * Cargar datos iniciales (estados, géneros y biblioteca)
    */
-  const loadBooksTotalCount = async (statusId = null) => {
-    try {
-      const data = await booksApi.count(statusId);
-      const count = data?.[0]?.count ?? 0;
-      setTotalBooks(count);
-    } catch (error) {
-      console.error('Error loading total books count:', error);
-    }
+  const loadCurrentLibrary = () => {
+    if (viewMode === 'movies') return loadAllMovies();
+    if (viewMode === 'series') return loadAllSeries();
+    return loadAllBooks();
   };
 
-  /**
-   * Cargar datos iniciales (estados, géneros y películas/series)
-   */
   const loadInitialData = async () => {
     setLoadError(null);
+    loadedViewsRef.current = { movies: false, series: false, books: false };
     try {
       setLoading(true);
-      await loadStatuses();
-      await loadGenres();
-
-      if (viewMode === 'movies') {
-        await loadMovies();
-        await loadAllMovies();
-      } else if (viewMode === 'series') {
-        await loadSeries();
-        await loadAllSeries();
-      } else {
-        await loadBooks();
-        await loadAllBooks();
-      }
+      await Promise.all([
+        loadStatuses(),
+        loadGenres().catch((error) => console.error('Error loading genres:', error)),
+        loadCurrentLibrary(),
+      ]);
     } catch (error) {
       console.error('Error loading initial data:', error);
       setLoadError('We could not load your library. Check your connection and try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleViewModeChange = async (mode) => {
+    if (mode === viewMode) return;
+    setViewMode(mode);
+    setCurrentPage(0);
+    if (loadedViewsRef.current[mode]) return;
+
+    setLoadError(null);
+    setLoading(true);
+    try {
+      if (mode === 'movies') await loadAllMovies();
+      else if (mode === 'series') await loadAllSeries();
+      else await loadAllBooks();
     } finally {
       setLoading(false);
     }
@@ -407,51 +340,16 @@ const App = () => {
   };
 
   /**
-   * Cargar películas desde Supabase con paginación (para mostrar 20 por página)
-   */
-  const loadMovies = async () => {
-    try {
-      setLoading(true);
-      
-      const statusId = filterStatus === 'all' ? null : parseInt(filterStatus);
-      const data = await moviesApi.getAll(currentPage, pageSize, statusId);
-      
-      setMovies(data || []);
-      
-      // Obtener el total real de películas
-      await loadTotalCount(statusId);
-    } catch (error) {
-      console.error('Error loading movies:', error);
-      setLoadError('We could not load your movies. Check your connection and try again.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  /**
    * Cargar TODAS las películas sin paginación (para búsqueda y stats)
    */
   const loadAllMovies = async () => {
     try {
-      // Cargar TODAS sin paginación y sin filtro de status
       const data = await moviesApi.getAll(0, 10000, null);
       setAllMovies(data || []);
+      loadedViewsRef.current.movies = true;
     } catch (error) {
       console.error('Error loading all movies:', error);
       setLoadError('We could not load your movies. Check your connection and try again.');
-    }
-  };
-
-  /**
-   * Obtener total de películas (para calcular páginas)
-   */
-  const loadTotalCount = async (statusId = null) => {
-    try {
-      const data = await moviesApi.count(statusId);
-      const count = data?.[0]?.count ?? 0;
-      setTotalMovies(count);
-    } catch (error) {
-      console.error('Error loading total count:', error);
     }
   };
 
@@ -1316,7 +1214,6 @@ const App = () => {
   // Determinar qué mostrar según el modo de vista
   const displayList = viewMode === 'movies' ? filteredMovies : viewMode === 'series' ? filteredSeries : filteredBooks;
   const displayTotal = viewMode === 'movies' ? searchTotalPages : viewMode === 'series' ? searchSeriesTotalPages : searchBooksTotalPages;
-  const displayMovies = viewMode === 'movies';
 
   const handlePrevPage = () => {
     if (currentPage > 0) {
@@ -1430,10 +1327,7 @@ const App = () => {
                   <button
                     key={tab.id}
                     type="button"
-                    onClick={() => {
-                      setViewMode(tab.id);
-                      setCurrentPage(0);
-                    }}
+                    onClick={() => handleViewModeChange(tab.id)}
                     aria-pressed={isActive}
                     className={`flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-md text-xs sm:text-sm font-semibold transition whitespace-nowrap focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300 ${
                       isActive

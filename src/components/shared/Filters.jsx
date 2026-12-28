@@ -118,7 +118,7 @@ const Filters = ({
           )}
 
           {/* Genre Filter */}
-          {onGenreChange && genres.length > 0 && (
+          {onGenreChange && (
             <div className="flex items-center gap-2 w-full sm:w-auto">
               <Film className="w-4 h-4 text-paper-muted flex-shrink-0" aria-hidden="true" />
               <label htmlFor="filter-genre" className="text-paper-dim text-xs sm:text-sm font-semibold whitespace-nowrap flex-shrink-0">
@@ -128,6 +128,7 @@ const Filters = ({
                 id="filter-genre"
                 value={selectedGenre || ''}
                 onChange={(e) => onGenreChange(e.target.value || null)}
+                disabled={genres.length === 0}
                 className={SELECT_STYLES}
               >
                 <option value="">All</option>
