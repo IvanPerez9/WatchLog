@@ -8,6 +8,8 @@ Aplicación web para gestionar tu biblioteca de películas, series y libros. Tra
 
 [https://watchlog-vtlx.netlify.app/](https://watchlog-vtlx.netlify.app/) - Alojado en Netlify
 
+![WatchLog Demo](docs/media/WatchLog.gif)
+
 ## 📋 Tabla de contenidos
 
 - [Descripción](#descripción)
