@@ -199,7 +199,8 @@ Estas acciones abren primero el diálogo de inicio de sesión:
 |------|-----------|----------|
 | Frontend | React + Vite | UI interactiva |
 | Estilos | Tailwind CSS + tokens de diseño | Styling responsivo y theming |
-| Iconos | Lucide React | Icons modernos |
+| Fuentes | Atkinson Hyperlegible + Marcellus, autoalojadas con Fontsource | Texto de cuerpo y títulos |
+| Iconos | Iconos SVG propios (`src/components/common/Icons.jsx`) | Iconos modernos |
 | Backend | Supabase | PostgreSQL + API REST |
 | Datos externos | TMDB API / Google Books API | Metadata de películas, series y libros |
 | Auth | Supabase Auth (email + contraseña) | Seguridad |
@@ -279,12 +280,15 @@ Todos los colores, tipografías, radios y sombras se definen una sola vez en `ta
 
 | Token | Valor | Uso |
 |---|---|---|
-| `ink-900` / `ink-800` / `ink-700` | `#0e0e0c` / `#181816` / `#24231f` | Fondo de página, superficies, controles |
-| `accent-400` | `#e8b04b` | Acento único (ámbar marquesina): acciones primarias, activo, estrellas, progreso, anillos de foco |
-| `danger-500` | `#ff6b57` | Errores, alertas y acciones destructivas |
-| `paper` | `#f2eee3` | Texto principal (blanco cálido) |
-| `font-display` | pila serif del sistema | Marca y títulos de tarjetas |
+| `ink-900` / `ink-800` / `ink-700` | `#15130f` / `#24211b` / `#373229` | Fondo de página, superficies, controles |
+| `accent-400` | `#f2b84b` | Acento único (ámbar marquesina): acciones primarias, activo, estrellas, progreso, anillos de foco |
+| `danger-500` | `#ff705c` | Errores, alertas y acciones destructivas |
+| `paper` / `paper-muted` | `#f8f4e9` / `#bcb4a2` | Texto principal / secundario, con alto contraste sobre fondos oscuros |
+| `font-display` | `Marcellus` | Marca, modales y títulos de tarjetas |
+| `font-sans` | `Atkinson Hyperlegible` | Texto de cuerpo y controles |
 | breakpoint `xs` | `420px` | Rejilla de dos columnas en móvil |
+
+Las fuentes se autoalojan con Fontsource y se importan una sola vez en `src/index.jsx` (`@fontsource/marcellus/latin-400.css`, `@fontsource/atkinson-hyperlegible/latin-400.css` y `latin-700.css`), así que la app no hace peticiones a Google Fonts en tiempo de ejecución.
 
 Convenciones:
 
@@ -293,7 +297,7 @@ Convenciones:
 - El feedback al usuario pasa por la pila de toasts (`notify` en `src/app.jsx`) — nunca `alert()`.
 - Estados de carga con skeletons (`GridSkeleton`), errores con `ErrorBanner` y reintento, y vacíos con `EmptyState` y CTA.
 - Los modales usan el componente `Modal` compartido (Esc para cerrar, trampa de foco, clic en backdrop) y los botones solo-icono siempre llevan `aria-label`.
-- Los iconos vienen de `lucide-react`; evitar emojis como iconos.
+- Los iconos vienen del set SVG propio en `src/components/common/Icons.jsx`; evitar emojis como iconos.
 
 ### Backups de la base de datos
 

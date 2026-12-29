@@ -98,10 +98,11 @@ Defined in `SUPABASE_SETUP.sql`. Key tables: `movies`, `series`, `books`, `statu
 
 ### Styling conventions
 
-- Tailwind CSS utility classes throughout (no CSS modules or styled-components); semantic tokens (`ink`, `paper`, `accent`, `danger`, `font-display`, `xs` breakpoint) are defined in `tailwind.config.js`
+- Tailwind CSS utility classes throughout (no CSS modules or styled-components); semantic tokens (`ink`, `paper`, `accent`, `danger`, `font-sans`, `font-display`, `xs` breakpoint) are defined in `tailwind.config.js`
+- Fonts are self-hosted via Fontsource and imported in `src/index.jsx`: **Marcellus** for display titles (`font-display`) and **Atkinson Hyperlegible** for body/UI (`font-sans`). Do not add runtime Google Fonts links
 - Shared button/input/element class strings centralized in `src/styles/buttonStyles.js` (`BUTTON_STYLES`, `INPUT_STYLES`, `ELEMENT_STYLES`) — use these instead of repeating class strings
 - Shared UI primitives in `src/components/common/`: `Modal` (Escape + focus trap), `Poster`, `StarRating` (accessible slider), `Skeleton`, `EmptyState`, `ErrorBanner`, `ToastStack`
-- User feedback goes through the `notify()` toast in `app.jsx` — no `alert()`; icons come from `lucide-react`, avoid emoji as icons
+- User feedback goes through the `notify()` toast in `app.jsx` — no `alert()`; icons come from the custom SVG set in `src/components/common/Icons.jsx`, avoid emoji as icons
 - Every interactive element needs a `focus-visible` ring; icon-only buttons need `aria-label`
 - Mobile-first responsive design; controls use `text-base sm:text-*` so iOS does not zoom on focus
 

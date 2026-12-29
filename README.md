@@ -203,7 +203,8 @@ These actions open the sign-in dialog first:
 |-------|-----------|---------|
 | Frontend | React + Vite | Interactive UI |
 | Styles | Tailwind CSS + design tokens | Responsive styling and theming |
-| Icons | Lucide React | Modern icons |
+| Fonts | Atkinson Hyperlegible + Marcellus, self-hosted via Fontsource | Body text and display titles |
+| Icons | Custom SVG icons (`src/components/common/Icons.jsx`) | Modern icons |
 | Backend | Supabase | PostgreSQL + REST API |
 | External Data | TMDB API / Google Books API | Movies, series and books metadata |
 | Auth | Supabase Auth (email + password) | Security |
@@ -281,12 +282,15 @@ All colours, typography, radii and shadows are defined once in `tailwind.config.
 
 | Token | Value | Use |
 |---|---|---|
-| `ink-900` / `ink-800` / `ink-700` | `#0e0e0c` / `#181816` / `#24231f` | Page background, surfaces, controls |
-| `accent-400` | `#e8b04b` | Single accent (marquee amber): primary actions, active state, stars, progress, focus rings |
-| `danger-500` | `#ff6b57` | Errors, alerts and destructive actions |
-| `paper` | `#f2eee3` | Main text (warm off-white) |
-| `font-display` | system serif stack | Brand and card titles |
+| `ink-900` / `ink-800` / `ink-700` | `#15130f` / `#24211b` / `#373229` | Page background, surfaces, controls |
+| `accent-400` | `#f2b84b` | Single accent (marquee amber): primary actions, active state, stars, progress, focus rings |
+| `danger-500` | `#ff705c` | Errors, alerts and destructive actions |
+| `paper` / `paper-muted` | `#f8f4e9` / `#bcb4a2` | Main text / secondary text, with high contrast on dark surfaces |
+| `font-display` | `Marcellus` | Brand, modal and card titles |
+| `font-sans` | `Atkinson Hyperlegible` | Body copy and controls |
 | `xs` breakpoint | `420px` | Two-column card grid on mobile |
+
+Fonts are self-hosted with Fontsource and imported once in `src/index.jsx` (`@fontsource/marcellus/latin-400.css`, `@fontsource/atkinson-hyperlegible/latin-400.css` and `latin-700.css`), so the app makes no runtime requests to Google Fonts.
 
 Conventions:
 
@@ -295,7 +299,7 @@ Conventions:
 - User feedback goes through the toast stack (`notify` in `src/app.jsx`) — never `alert()`.
 - Loading states use skeletons (`GridSkeleton`), errors use `ErrorBanner` with retry, and empty states use `EmptyState` with a CTA.
 - Modals use the shared `Modal` component (Escape to close, focus trap, backdrop click) and icon-only buttons always carry an `aria-label`.
-- Icons come from `lucide-react`; avoid emoji as icons.
+- Icons come from the project's own SVG set in `src/components/common/Icons.jsx`; avoid emoji as icons.
 
 ### Database backups
 
