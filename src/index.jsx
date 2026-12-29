@@ -8,6 +8,9 @@
 
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import '@fontsource/atkinson-hyperlegible/latin-400.css';
+import '@fontsource/atkinson-hyperlegible/latin-700.css';
+import '@fontsource/marcellus/latin-400.css';
 import './index.css';
 import App from './app.jsx';
 

@@ -35,8 +35,8 @@ export default {
         },
       },
       fontFamily: {
-        sans: ['"Instrument Sans"', 'Segoe UI', 'sans-serif'],
-        display: ['Fraunces', 'Georgia', 'serif'],
+        sans: ['"Atkinson Hyperlegible"', 'Segoe UI', 'sans-serif'],
+        display: ['Marcellus', 'Georgia', 'serif'],
       },
       boxShadow: {
         soft: '0 12px 32px -16px rgba(0, 0, 0, 0.7)',
