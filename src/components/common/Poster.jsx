@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Trash2 } from 'lucide-react';
+import { TrashIcon } from './Icons.jsx';
 
 /**
  * Póster con fallback accesible y botón de eliminar.
@@ -36,7 +36,7 @@ const Poster = ({ src, alt, priority = false, fallback: Fallback, onDelete, dele
             aria-label={deleteLabel}
             className="p-2 bg-danger-500 hover:bg-danger-600 active:bg-danger-600 text-ink-950 rounded-full shadow-soft transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-paper focus-visible:ring-offset-2 focus-visible:ring-offset-ink-900"
           >
-            <Trash2 className="w-4 h-4" aria-hidden="true" />
+            <TrashIcon className="w-4 h-4" aria-hidden="true" />
           </button>
         </div>
       )}

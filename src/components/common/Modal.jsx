@@ -1,5 +1,5 @@
 import React, { useEffect, useId, useRef } from 'react';
-import { X } from 'lucide-react';
+import { CloseIcon } from './Icons.jsx';
 import { BUTTON_STYLES } from '../../styles/buttonStyles.js';
 
 const FOCUSABLE =
@@ -81,7 +81,7 @@ const Modal = ({ open, onClose, title, children, maxWidth = 'max-w-md' }) => {
             aria-label="Close dialog"
             className={`${BUTTON_STYLES.icon} -mt-1 -mr-1 flex-shrink-0`}
           >
-            <X size={20} aria-hidden="true" />
+            <CloseIcon size={20} aria-hidden="true" />
           </button>
         </div>
         {children}

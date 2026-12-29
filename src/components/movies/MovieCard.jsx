@@ -10,7 +10,7 @@
  */
 
 import React from 'react';
-import { Film } from 'lucide-react';
+import { FilmIcon } from '../common/Icons.jsx';
 import { tmdbApi } from '../../api/tmdb.js';
 import { getRelativeTime } from '../../utils/dateUtils.js';
 import { StarRating } from '../common/StarRating.jsx';
@@ -38,7 +38,7 @@ const MovieCard = ({ movie, statuses, onStatusChange, onDelete, onRatingChange, 
         src={posterUrl}
         alt={movie.title}
         priority={priority}
-        fallback={Film}
+        fallback={FilmIcon}
         onDelete={() => onDelete(movie.id)}
         deleteLabel={`Delete ${movie.title}`}
       />

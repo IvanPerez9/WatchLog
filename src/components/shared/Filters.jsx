@@ -1,5 +1,5 @@
 import React from 'react';
-import { Search, Star, Film, X, ArrowUpDown } from 'lucide-react';
+import { SearchIcon, StarIcon, FilmIcon, CloseIcon, SortIcon } from '../common/Icons.jsx';
 import { INPUT_STYLES } from '../../styles/buttonStyles.js';
 
 const SEARCH_HINTS = {
@@ -49,7 +49,7 @@ const Filters = ({
         {/* First row: Search */}
         <div className="flex flex-col gap-1.5">
           <div className="relative flex-1 w-full">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 sm:w-5 h-4 sm:h-5 text-paper-muted pointer-events-none" aria-hidden="true" />
+            <SearchIcon className="absolute left-3 top-1/2 -translate-y-1/2 w-4 sm:w-5 h-4 sm:h-5 text-paper-muted pointer-events-none" aria-hidden="true" />
             <label htmlFor="library-search" className="sr-only">
               Search library
             </label>
@@ -68,7 +68,7 @@ const Filters = ({
                 aria-label="Clear search"
                 className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-1.5 text-paper-muted hover:text-paper transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300"
               >
-                <X className="w-4 sm:w-5 h-4 sm:h-5" aria-hidden="true" />
+                <CloseIcon className="w-4 sm:w-5 h-4 sm:h-5" aria-hidden="true" />
               </button>
             )}
           </div>
@@ -92,7 +92,7 @@ const Filters = ({
           {/* Rating Filter */}
           {onMinRatingChange && (
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <Star className="w-4 h-4 text-paper-muted flex-shrink-0" aria-hidden="true" />
+              <StarIcon className="w-4 h-4 text-paper-muted flex-shrink-0" aria-hidden="true" />
               <label htmlFor="filter-min-rating" className="text-paper-dim text-xs sm:text-sm font-semibold whitespace-nowrap flex-shrink-0">
                 Min:
               </label>
@@ -120,7 +120,7 @@ const Filters = ({
           {/* Genre Filter */}
           {onGenreChange && (
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <Film className="w-4 h-4 text-paper-muted flex-shrink-0" aria-hidden="true" />
+              <FilmIcon className="w-4 h-4 text-paper-muted flex-shrink-0" aria-hidden="true" />
               <label htmlFor="filter-genre" className="text-paper-dim text-xs sm:text-sm font-semibold whitespace-nowrap flex-shrink-0">
                 Genre:
               </label>
@@ -144,7 +144,7 @@ const Filters = ({
           {/* Sort */}
           {onSortChange && sortOptions.length > 0 && (
             <div className="flex items-center gap-2 w-full sm:w-auto">
-              <ArrowUpDown className="w-4 h-4 text-paper-muted flex-shrink-0" aria-hidden="true" />
+              <SortIcon className="w-4 h-4 text-paper-muted flex-shrink-0" aria-hidden="true" />
               <label htmlFor="filter-sort" className="text-paper-dim text-xs sm:text-sm font-semibold whitespace-nowrap flex-shrink-0">
                 Sort:
               </label>

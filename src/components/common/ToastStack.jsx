@@ -1,16 +1,16 @@
 import React from 'react';
-import { CheckCircle2, AlertTriangle, X } from 'lucide-react';
+import { CheckCircleIcon, AlertIcon, CloseIcon } from './Icons.jsx';
 
 const TOAST_STYLES = {
   success: {
     box: 'border-accent-400/50 bg-ink-800',
     icon: 'text-accent-400',
-    Icon: CheckCircle2,
+    Icon: CheckCircleIcon,
   },
   error: {
     box: 'border-danger-500/60 bg-ink-800',
     icon: 'text-danger-400',
-    Icon: AlertTriangle,
+    Icon: AlertIcon,
   },
 };
 
@@ -35,7 +35,7 @@ const ToastStack = ({ toasts, onDismiss }) => (
             aria-label="Dismiss notification"
             className="rounded p-0.5 text-paper-muted hover:text-paper transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent-300"
           >
-            <X className="h-4 w-4" aria-hidden="true" />
+            <CloseIcon className="h-4 w-4" aria-hidden="true" />
           </button>
         </div>
       );

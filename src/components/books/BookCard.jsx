@@ -12,7 +12,7 @@
  */
 
 import React from 'react';
-import { BookOpen } from 'lucide-react';
+import { BookIcon } from '../common/Icons.jsx';
 import { getRelativeTime } from '../../utils/dateUtils.js';
 import { StarRating } from '../common/StarRating.jsx';
 import Poster from '../common/Poster.jsx';
@@ -42,7 +42,7 @@ const BookCard = ({ book, bookStatuses, onStatusChange, onDelete, onRatingChange
         src={coverUrl}
         alt={book.title}
         priority={priority}
-        fallback={BookOpen}
+        fallback={BookIcon}
         onDelete={() => onDelete(book.id)}
         deleteLabel={`Delete ${book.title}`}
       />
@@ -62,11 +62,15 @@ const BookCard = ({ book, bookStatuses, onStatusChange, onDelete, onRatingChange
           </p>
         )}
 
-        <div className="text-paper-muted text-xs sm:mb-1 flex gap-2">
-          {book.year && <span>{book.year}</span>}
-          {book.year && pages && <span aria-hidden="true">·</span>}
-          {pages && <span>{pages}p.</span>}
-        </div>
+        {(book.year || pages) && (
+          <p className="text-paper-muted text-xs sm:mb-1">
+            {book.year && pages
+              ? `Published in ${book.year}, ${pages} pages long.`
+              : book.year
+                ? `Published in ${book.year}.`
+                : `${pages} pages long.`}
+          </p>
+        )}
 
         <p className="text-paper-muted text-xs mb-1 sm:mb-2">
           Updated {getRelativeTime(book.updated_at)}

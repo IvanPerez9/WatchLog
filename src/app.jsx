@@ -5,7 +5,18 @@
  */
 
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Film, Tv, BookOpen, Plus, Download, Sparkles, LogOut, SearchX, Loader2 } from 'lucide-react';
+import {
+  FilmIcon,
+  SeriesIcon,
+  BookIcon,
+  PlusIcon,
+  DownloadIcon,
+  MetadataIcon,
+  BarcodeIcon,
+  LogoutIcon,
+  NoResultsIcon,
+  SpinnerIcon,
+} from './components/common/Icons.jsx';
 import { moviesApi, seriesApi, booksApi, statusesApi } from './api/supabase.js';
 import { googleBooksApi } from './api/googlebooks.js';
 import { tmdbApi } from './api/tmdb.js';
@@ -27,9 +38,9 @@ import Modal from './components/common/Modal.jsx';
 import ToastStack from './components/common/ToastStack.jsx';
 
 const VIEW_TABS = [
-  { id: 'movies', label: 'Movies', icon: Film, singular: 'movie' },
-  { id: 'series', label: 'Series', icon: Tv, singular: 'series' },
-  { id: 'books', label: 'Books', icon: BookOpen, singular: 'book' },
+  { id: 'movies', label: 'Movies', icon: FilmIcon, singular: 'movie' },
+  { id: 'series', label: 'Series', icon: SeriesIcon, singular: 'series' },
+  { id: 'books', label: 'Books', icon: BookIcon, singular: 'book' },
 ];
 
 const App = () => {
@@ -165,10 +176,10 @@ const App = () => {
     setCurrentPage(0);
   }, [viewMode]);
 
-  // Título de la pestaña: sigue la pestaña activa (Movies · Ivan's WatchLog)
+  // Título de la pestaña: sigue la pestaña activa (Movies — Ivan's WatchLog)
   useEffect(() => {
     const label = { movies: 'Movies', series: 'Series', books: 'Books' }[viewMode] || 'WatchLog';
-    document.title = `${label} · Ivan's WatchLog`;
+    document.title = `${label} — Ivan's WatchLog`;
   }, [viewMode]);
 
   // Guardar filtros en localStorage cuando cambian
@@ -1255,6 +1266,13 @@ const App = () => {
   const sourceCount = viewMode === 'movies' ? allMovies.length : viewMode === 'series' ? allSeries.length : allBooks.length;
   const hasActiveFilters = Boolean(searchTerm || filterStatus !== 'all' || minRating > 0 || selectedGenre);
   const currentTab = VIEW_TABS.find((tab) => tab.id === viewMode) || VIEW_TABS[0];
+  const CompleteIcon = viewMode === 'books' ? BarcodeIcon : MetadataIcon;
+  const completeLabel = viewMode === 'books' ? 'Fill ISBNs' : 'Fill metadata';
+  const completeTitle = viewMode === 'movies'
+    ? 'Fill poster, year, director and genres from TMDB'
+    : viewMode === 'books'
+      ? 'Fill missing ISBNs from Google Books'
+      : 'Metadata fill is available for movies and books';
 
   const handleOpenAdd = () => {
     if (!user) {
@@ -1308,7 +1326,7 @@ const App = () => {
               title="Click to reset filters"
               aria-label="Ivan's WatchLog — reset filters"
             >
-              <Film className="w-8 sm:w-9 h-8 sm:h-9 text-accent-400 group-hover:rotate-6 transition flex-shrink-0" aria-hidden="true" />
+              <FilmIcon className="w-8 sm:w-9 h-8 sm:h-9 text-accent-400 group-hover:rotate-6 transition flex-shrink-0" aria-hidden="true" />
               <h1 className="font-display text-2xl sm:text-3xl md:text-4xl font-bold tracking-tight text-paper">
                 Ivan's WatchLog
               </h1>
@@ -1346,7 +1364,7 @@ const App = () => {
           {/* Action Buttons */}
           <div className="grid grid-cols-2 sm:flex sm:flex-wrap gap-2">
             <button type="button" onClick={handleOpenAdd} className={BUTTON_STYLES.primary}>
-              <Plus className="w-4 h-4" aria-hidden="true" />
+              <PlusIcon className="w-4 h-4" aria-hidden="true" />
               Add
             </button>
             <button
@@ -1355,7 +1373,7 @@ const App = () => {
               className={BUTTON_STYLES.secondary}
               title={`Export your ${viewMode === 'movies' ? 'movie library' : viewMode === 'series' ? 'series library' : 'book library'}`}
             >
-              <Download className="w-4 h-4" aria-hidden="true" />
+              <DownloadIcon className="w-4 h-4" aria-hidden="true" />
               Export
             </button>
             <button
@@ -1363,14 +1381,14 @@ const App = () => {
               onClick={handleCompleteData}
               disabled={viewMode === 'series' || fillingTMDB || fillingIsbn}
               className={BUTTON_STYLES.secondary}
-              title={viewMode === 'movies' ? 'Fill poster, year, director and genres from TMDB' : 'Fill missing ISBNs from Google Books'}
+              title={completeTitle}
             >
-              <Sparkles className="w-4 h-4" aria-hidden="true" />
-              Complete
+              <CompleteIcon className="w-4 h-4" aria-hidden="true" />
+              {completeLabel}
             </button>
             {user && (
               <button type="button" onClick={handleLogout} className={BUTTON_STYLES.dangerOutline}>
-                <LogOut className="w-4 h-4" aria-hidden="true" />
+                <LogoutIcon className="w-4 h-4" aria-hidden="true" />
                 Logout
               </button>
             )}
@@ -1431,13 +1449,13 @@ const App = () => {
         {/* Estado de completar datos TMDB / ISBN */}
         {fillingTMDB && (
           <div role="status" aria-live="polite" className="flex items-center gap-2.5 bg-ink-800 border border-accent-400/40 rounded-xl p-3 sm:p-4 mb-4 sm:mb-6">
-            <Loader2 className="w-4 h-4 animate-spin text-accent-400 flex-shrink-0" aria-hidden="true" />
+            <SpinnerIcon className="w-4 h-4 animate-spin text-accent-400 flex-shrink-0" aria-hidden="true" />
             <p className="text-paper text-xs sm:text-sm">{tmdbFillStatus}</p>
           </div>
         )}
         {fillingIsbn && (
           <div role="status" aria-live="polite" className="flex items-center gap-2.5 bg-ink-800 border border-accent-400/40 rounded-xl p-3 sm:p-4 mb-4 sm:mb-6">
-            <Loader2 className="w-4 h-4 animate-spin text-accent-400 flex-shrink-0" aria-hidden="true" />
+            <SpinnerIcon className="w-4 h-4 animate-spin text-accent-400 flex-shrink-0" aria-hidden="true" />
             <p className="text-paper text-xs sm:text-sm">{isbnFillStatus}</p>
           </div>
         )}
@@ -1456,7 +1474,7 @@ const App = () => {
             />
           ) : (
             <EmptyState
-              icon={SearchX}
+              icon={NoResultsIcon}
               title={`No ${viewMode} match your filters`}
               description="Try adjusting your search or filters to find what you're looking for."
               actionLabel="Clear filters"

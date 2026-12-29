@@ -44,4 +44,4 @@ export const ELEMENT_STYLES = {
 };
 
 export const INPUT_STYLES =
-  'w-full bg-ink-700 border border-ink-600 text-paper placeholder:text-paper-muted/70 rounded-lg px-3 py-2 text-base sm:text-sm transition focus:outline-none focus:border-accent-400 focus:ring-2 focus:ring-accent-400/40 disabled:opacity-50';
+  'w-full bg-ink-700 border border-ink-600 text-paper placeholder:text-paper-muted rounded-lg px-3 py-2 text-base sm:text-sm transition focus:outline-none focus:border-accent-400 focus:ring-2 focus:ring-accent-400/40 disabled:opacity-50';

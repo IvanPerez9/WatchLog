@@ -12,13 +12,13 @@
   }
 
   select option {
-    background-color: #181816;
-    color: #f2eee3;
+    background-color: #24211b;
+    color: #f8f4e9;
   }
 
   ::selection {
-    background-color: #e8b04b;
-    color: #080807;
+    background-color: #f2b84b;
+    color: #0b0a08;
   }
 }
 

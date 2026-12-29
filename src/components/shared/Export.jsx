@@ -4,7 +4,7 @@
  */
 
 import React from 'react';
-import { FileJson, FileSpreadsheet } from 'lucide-react';
+import { JsonFileIcon, SheetFileIcon } from '../common/Icons.jsx';
 import { exportToCSV, exportToJSON } from '../../utils/exportUtils.js';
 import { BUTTON_STYLES } from '../../styles/buttonStyles.js';
 import Modal from '../common/Modal.jsx';
@@ -42,11 +42,11 @@ const Export = ({ movies, onClose, viewMode = 'movies', notify }) => {
 
           <div className="space-y-2 sm:space-y-3">
             <button type="button" onClick={handleExportCSV} className={`${BUTTON_STYLES.primary} w-full`}>
-              <FileSpreadsheet className="w-5 h-5" aria-hidden="true" />
+              <SheetFileIcon className="w-5 h-5" aria-hidden="true" />
               Export CSV
             </button>
             <button type="button" onClick={handleExportJSON} className={`${BUTTON_STYLES.secondary} w-full`}>
-              <FileJson className="w-5 h-5" aria-hidden="true" />
+              <JsonFileIcon className="w-5 h-5" aria-hidden="true" />
               Export JSON
             </button>
           </div>

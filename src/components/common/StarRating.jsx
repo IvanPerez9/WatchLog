@@ -5,7 +5,7 @@
  */
 
 import React from 'react';
-import { Star } from 'lucide-react';
+import { StarIcon as Star } from './Icons.jsx';
 import { getRatingText } from '../../utils/ratingUtils.js';
 
 export const StarRating = ({

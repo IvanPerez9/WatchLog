@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { AlertTriangle, Loader2 } from 'lucide-react';
+import { AlertIcon, SpinnerIcon } from '../common/Icons.jsx';
 import { BUTTON_STYLES, INPUT_STYLES } from '../../styles/buttonStyles.js';
 import Modal from '../common/Modal.jsx';
 
@@ -36,7 +36,7 @@ const LoginModal = ({ show, onSignIn, onClose, error = null }) => {
             role="alert"
             className="flex items-start gap-2.5 rounded-lg border border-danger-500/60 bg-danger-500/10 px-3 py-2.5 text-sm text-paper"
           >
-            <AlertTriangle className="mt-0.5 h-4 w-4 flex-shrink-0 text-danger-400" aria-hidden="true" />
+            <AlertIcon className="mt-0.5 h-4 w-4 flex-shrink-0 text-danger-400" aria-hidden="true" />
             <span>{error}</span>
           </div>
         )}
@@ -77,7 +77,7 @@ const LoginModal = ({ show, onSignIn, onClose, error = null }) => {
             disabled={submitting}
             className={BUTTON_STYLES.primary_lg}
           >
-            {submitting && <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />}
+            {submitting && <SpinnerIcon className="w-4 h-4 animate-spin" aria-hidden="true" />}
             {submitting ? 'Signing in...' : 'Sign In'}
           </button>
           <button

@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { Plus, Loader2 } from 'lucide-react';
+import { PlusIcon, SpinnerIcon } from '../common/Icons.jsx';
 import { BUTTON_STYLES, INPUT_STYLES } from '../../styles/buttonStyles.js';
 
 const AddItemForm = ({ onAdd, placeholder = 'Movie title...', isInModal = true }) => {
@@ -46,9 +46,9 @@ const AddItemForm = ({ onAdd, placeholder = 'Movie title...', isInModal = true }
           className={`${BUTTON_STYLES.primary} w-full sm:w-auto py-2.5 sm:py-2.5`}
         >
           {loading ? (
-            <Loader2 className="w-4 sm:w-5 h-4 sm:h-5 animate-spin" aria-hidden="true" />
+            <SpinnerIcon className="w-4 sm:w-5 h-4 sm:h-5 animate-spin" aria-hidden="true" />
           ) : (
-            <Plus className="w-4 sm:w-5 h-4 sm:h-5" aria-hidden="true" />
+            <PlusIcon className="w-4 sm:w-5 h-4 sm:h-5" aria-hidden="true" />
           )}
           {loading ? 'Adding...' : 'Add'}
         </button>

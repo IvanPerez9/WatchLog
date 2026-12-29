@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { Tv } from 'lucide-react';
+import { SeriesIcon } from '../common/Icons.jsx';
 import { getRelativeTime } from '../../utils/dateUtils.js';
 import { StarRating } from '../common/StarRating.jsx';
 import Poster from '../common/Poster.jsx';
@@ -48,7 +48,7 @@ export const SeriesCard = ({ series, statuses, onDelete, onUpdate, onStatusChang
         src={posterUrl}
         alt={series.title}
         priority={priority}
-        fallback={Tv}
+        fallback={SeriesIcon}
         onDelete={() => onDelete(series.id)}
         deleteLabel={`Delete ${series.title}`}
       />
